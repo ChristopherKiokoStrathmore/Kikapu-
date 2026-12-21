@@ -171,9 +171,12 @@ for the church. Brief section numbers refer to the build brief.
   falls back to the last 3 digits, shown with names to confirm (built and tested). ASSUMPTION: kept as the plan
   said, for you to decide (see O8, whose phones these are).
 - **D57. Dates come from Nairobi time, never from UTC.** `now().date()` is the UTC date, which is still yesterday until
-  3 am in Nairobi: sign-in tokens issued after midnight were already expired, and the guest purge would have run up to
-  3 hours early. `apps/core/timeutil.today()` and `local_date()` are used instead; the end-to-end test found it at
-  00:05 on 22 December, and `test_a_token_issued_after_midnight_lasts_until_that_night` keeps it fixed.
+  3 am in Nairobi. A sign-in between midnight and 3 am on any day after the event's date got a token that had already
+  expired, so a close-out running past midnight would have locked the administrator out until 3 am. On the event's
+  own date the event date sets the expiry, so the day itself was not affected. `seed_demo` (which made the end-to-end
+  test hit it at 00:05 on 22 December) and the guest purge, up to 3 hours early, had the same mistake.
+  `apps/core/timeutil.today()` and `local_date()` are used instead, and
+  `test_a_token_issued_after_midnight_lasts_until_that_night` keeps it fixed.
 - **D58. Signing in to a different event holds back what is waiting from the old one.** Those actions are marked not
   saved (`other_event`) and listed, never sent under the new event's sign-in. A new role in the same event clears the
   copy and lays the waiting actions on it again.
