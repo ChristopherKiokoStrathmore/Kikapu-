@@ -1,0 +1,88 @@
+[project]
+name = "kikapu-api"
+version = "1.0.0"
+description = "Kikapu: church food-day registration and handout API"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+  "Django>=5.2,<5.3",
+  "djangorestframework>=3.15,<3.17",
+  "drf-spectacular>=0.28",
+  "django-cors-headers>=4.6",
+  "whitenoise>=6.8",
+  "gunicorn>=23",
+  "psycopg[binary]>=3.2,<4",
+  "rapidfuzz>=3.10",
+  "openpyxl>=3.1",
+  "reportlab>=4.2",
+  "django-otp>=1.5",
+  "africastalking>=1.2.8",
+  "sentry-sdk>=2.19",
+]
+
+[dependency-groups]
+dev = [
+  "pytest>=8.3",
+  "pytest-django>=4.9",
+  "pytest-cov>=6.0",
+  "factory-boy>=3.3",
+  "ruff>=0.8",
+  "mypy>=1.13",
+]
+
+[tool.uv]
+package = false
+
+[tool.pytest.ini_options]
+DJANGO_SETTINGS_MODULE = "config.settings.test"
+python_files = ["test_*.py"]
+testpaths = ["tests"]
+addopts = "-q --strict-markers -p no:cacheprovider"
+markers = ["slow: concurrency and load style tests"]
+
+[tool.coverage.run]
+branch = true
+source = ["apps"]
+omit = ["*/migrations/*", "*/admin.py"]
+
+[tool.coverage.report]
+skip_covered = true
+show_missing = true
+
+[tool.ruff]
+line-length = 110
+target-version = "py312"
+extend-exclude = ["*/migrations/*", ".venv"]
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP", "DJ", "S", "SIM", "RUF", "C4"]
+ignore = [
+    "E501",  # ruff format keeps code within line-length; long strings and comments are allowed
+   
+  "S101",   # assert is fine in tests and invariants
+  "S311",   # random is only used for demo data
+  "S105",   # "token" field names are not secrets
+  "S106",
+  "RUF012", # DRF class attributes are mutable by design
+  "DJ001",  # blank CharFields without null are intended
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/*" = ["S", "DJ", "B017"]
+"config/settings/*" = ["F405", "F403"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["apps", "config"]
+
+[tool.mypy]
+python_version = "3.12"
+ignore_missing_imports = true
+check_untyped_defs = true
+# Without django-stubs (docs/decisions.md D5) mypy reads TextChoices members as tuples, so these two codes
+# only produce noise. Turn them back on when django-stubs is added.
+disable_error_code = ["arg-type", "dict-item"]
+warn_unused_ignores = false
+exclude = ["migrations/", "\\.venv/"]
+
+[[tool.mypy.overrides]]
+module = ["tests.*"]
+ignore_errors = true
