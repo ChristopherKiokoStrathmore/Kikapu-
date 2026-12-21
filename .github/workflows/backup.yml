@@ -1,0 +1,43 @@
+name: backup
+
+# An encrypted copy of the production database, taken by hand: before the day, at lunch and after closing
+# (docs/runbook.md). Only the data owner's age key can open it.
+#
+# Repository secrets:
+#   PRODUCTION_DATABASE_URL  Railway's public PostgreSQL URL (Variables, DATABASE_PUBLIC_URL)
+#   BACKUP_AGE_RECIPIENT     the data owner's age public key (age1...)
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  backup:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    environment: production
+    steps:
+      - name: Install pg_dump 16 and age
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq postgresql-client-16 age
+      - name: Dump and encrypt
+        env:
+          DATABASE_URL: ${{ secrets.PRODUCTION_DATABASE_URL }}
+          RECIPIENT: ${{ secrets.BACKUP_AGE_RECIPIENT }}
+        run: |
+          set -euo pipefail
+          test -n "$DATABASE_URL" || { echo "PRODUCTION_DATABASE_URL is not set"; exit 1; }
+          test -n "$RECIPIENT" || { echo "BACKUP_AGE_RECIPIENT is not set"; exit 1; }
+          stamp=$(TZ=Africa/Nairobi date +%Y-%m-%d-%H%M)
+          /usr/lib/postgresql/16/bin/pg_dump --format=custom --no-owner --no-privileges "$DATABASE_URL" \
+            | age --recipient "$RECIPIENT" > "kikapu-$stamp.dump.age"
+          ls -l kikapu-*.dump.age
+          echo "FILE=kikapu-$stamp.dump.age" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: ${{ env.FILE }}
+          path: ${{ env.FILE }}
+          retention-days: 14
+          if-no-files-found: error

@@ -1,0 +1,74 @@
+name: End-to-end
+
+# Desk to lorry, and two offline lorry phones handing over the same house. Runs on pull requests and by hand.
+on:
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: e2e-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: kikapu
+          POSTGRES_USER: kikapu
+          POSTGRES_PASSWORD: kikapu
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U kikapu -d kikapu"
+          --health-interval 2s --health-timeout 3s --health-retries 30
+    env:
+      DATABASE_URL: postgres://kikapu:kikapu@localhost:5432/kikapu
+      DJANGO_SETTINGS_MODULE: config.settings.local
+      SECRET_KEY: e2e-not-secret
+    steps:
+      - uses: actions/checkout@v7
+      - uses: astral-sh/setup-uv@v10
+        with:
+          enable-cache: true
+          cache-dependency-glob: api/uv.lock
+      - name: Start the API with demo data
+        working-directory: api
+        run: |
+          uv sync --frozen
+          uv run python manage.py migrate --noinput
+          uv run python manage.py createcachetable
+          uv run python manage.py seed_demo --households 40 --guests 20 --live
+          nohup uv run python manage.py runserver 8000 --noreload > ../api.log 2>&1 &
+          for i in $(seq 1 60); do curl -fs http://localhost:8000/api/v1/healthz && break; sleep 2; done
+      - uses: pnpm/action-setup@v6
+        with:
+          package_json_file: web/package.json
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: pnpm
+          cache-dependency-path: web/pnpm-lock.yaml
+      - name: Install
+        working-directory: web
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm exec playwright install --with-deps chromium
+      - name: Playwright
+        working-directory: web
+        run: pnpm e2e
+      - name: Keep the report and API log
+        if: failure()
+        uses: actions/upload-artifact@v7
+        with:
+          name: e2e-report
+          path: |
+            web/playwright-report
+            web/test-results
+            api.log
+          retention-days: 7
