@@ -15,7 +15,7 @@ from django.db import transaction
 from apps.accounts.models import ROLE_GROUPS, Device, Role, Staff
 from apps.core.context import Ctx
 from apps.core.models import Event
-from apps.core.timeutil import now
+from apps.core.timeutil import now, today
 from apps.core.uuid7 import uuid7
 from apps.guests.models import SlipBook
 from apps.guests.services import register_guest
@@ -125,7 +125,7 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         rng = random.Random(options["seed"])
         with transaction.atomic():
-            event = Event.objects.create(name=options["name"], date=now().date(), status=Event.Status.LIVE)
+            event = Event.objects.create(name=options["name"], date=today(), status=Event.Status.LIVE)
             seed_defaults(event)
             devices = {
                 label: Device.objects.create(event=event, label=label, short_code=code)

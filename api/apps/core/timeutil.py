@@ -10,6 +10,16 @@ def now() -> datetime:
     return timezone.now()
 
 
+def today() -> date:
+    """Today in the event's time zone (Africa/Nairobi). Never now().date(): that is the UTC date, which is
+    still yesterday until 3 am in Nairobi."""
+    return timezone.localdate()
+
+
+def local_date(value: datetime) -> date:
+    return timezone.localdate(value)
+
+
 def end_of_day(day: date) -> datetime:
     return datetime.combine(day, time(23, 59, 59), tzinfo=timezone.get_default_timezone())
 

@@ -121,3 +121,36 @@ def test_only_lorry_and_admin_get_the_key_secret(event, devices, staff):
     assert desk["key_secret"] is None
     assert key_hash(lorry["key_secret"], "+254712345678") == key_hash(event.hash_secret, "+254712345678")
 
+
+def test_a_token_issued_after_midnight_lasts_until_that_night(event, devices, staff, monkeypatch):
+    """00:30 in Nairobi is still yesterday in UTC: the token must not be born expired (it was)."""
+    from datetime import datetime
+    from zoneinfo import ZoneInfo
+
+    from apps.accounts import services
+
+    nairobi = ZoneInfo("Africa/Nairobi")
+    # timezone.now() is UTC: 00:30 in Nairobi on the 25th is 21:30 UTC on the 24th.
+    half_past_midnight = datetime(2026, 12, 25, 0, 30, tzinfo=nairobi).astimezone(ZoneInfo("UTC"))
+    assert half_past_midnight.date().day == 24
+    monkeypatch.setattr(services, "now", lambda: half_past_midnight)
+    monkeypatch.setattr("django.utils.timezone.now", lambda: half_past_midnight)
+    event.date = half_past_midnight.date()  # the evening before: registration ran late
+    event.save(update_fields=["date"])
+
+    result = login(staff["desk"])
+
+    session = DeviceSession.objects.get(device_id=result["device"]["id"], revoked_at__isnull=True)
+    assert session.ends_at > half_past_midnight
+    assert session.ends_at == datetime(2026, 12, 25, 23, 59, 59, tzinfo=nairobi)
+
+
+def test_guest_purge_uses_the_local_date(event, monkeypatch):
+    from datetime import date, datetime
+    from zoneinfo import ZoneInfo
+
+    from apps.core.timeutil import today
+
+    late = datetime(2026, 12, 25, 1, 0, tzinfo=ZoneInfo("Africa/Nairobi")).astimezone(ZoneInfo("UTC"))
+    monkeypatch.setattr("django.utils.timezone.now", lambda: late)
+    assert today() == date(2026, 12, 25)

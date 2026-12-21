@@ -14,7 +14,7 @@ from apps.core.errors import ApiError
 from apps.core.models import Event
 from apps.core.permissions import ADMIN, LORRY, require_role
 from apps.core.refs import missing, parse_uuid, require_reason
-from apps.core.timeutil import end_of_day, iso, now
+from apps.core.timeutil import end_of_day, iso, local_date, now
 
 from .authentication import hash_token
 from .models import Device, DeviceSession, Staff
@@ -118,7 +118,7 @@ def pin_login(data: dict) -> dict[str, Any]:
         moment = now()
         DeviceSession.objects.filter(device=device, revoked_at__isnull=True).update(revoked_at=moment)
         token = secrets.token_urlsafe(32)
-        ends_at = end_of_day(max(event.date, moment.date()))
+        ends_at = end_of_day(max(event.date, local_date(moment)))
         DeviceSession.objects.create(
             device=device, staff=staff, token_hash=hash_token(token), started_at=moment, ends_at=ends_at
         )

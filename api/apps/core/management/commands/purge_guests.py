@@ -16,9 +16,9 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         event = pick_event(options["event"])
         if options["dry_run"]:
-            from apps.core.timeutil import now
+            from apps.core.timeutil import today
 
-            due = Guest.objects.filter(event=event, delete_after__lte=now().date()).count()
+            due = Guest.objects.filter(event=event, delete_after__lte=today()).count()
             self.stdout.write(f"{due} guests would be deleted.")
             return
         count = purge_guests(event)

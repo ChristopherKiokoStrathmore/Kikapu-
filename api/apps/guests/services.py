@@ -20,6 +20,7 @@ from apps.core.models import ChangeLog
 from apps.core.permissions import ADMIN, GATE, require_role
 from apps.core.refs import missing, parse_uuid, require_live, require_reason
 from apps.core.timeutil import clock, iso, now, parse_client_time
+from apps.core.timeutil import today as local_today
 from apps.registry.normalise import InvalidPhone, clean_display_name, normalise_phone
 
 from .models import Guest, SlipBook
@@ -326,7 +327,7 @@ def purge_guests(event, *, staff=None, device=None, today: date | None = None, e
     from apps.sms.models import SmsOutbox
     from apps.sync.models import ClientAction
 
-    today = today or now().date()
+    today = today or local_today()
     guests = Guest.objects.filter(event=event)
     if not everyone:
         guests = guests.filter(delete_after__lte=today)
