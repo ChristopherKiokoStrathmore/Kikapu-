@@ -25,6 +25,13 @@ Confirm with the church office before printing anything official.
 | Flame gold | `#FFD54A` | 11.8:1 on navy | Keyboard focus ring on navy only |
 | Brand red | `#BF0A30` | 6.4:1 | Not used: red means Collected, and it fails 7:1 |
 
+## Kikapu's own icon
+
+A white basket with a gold (`#FFD54A`) handle on a navy (`#000F66`) square: `web/public/favicon.svg` and the PNG icons
+in `web/public/icons/` (192 and 512 px, maskable versions with the basket inside the safe zone, and a 180 px Apple touch
+icon). It deliberately does not copy the church's cross-and-flame mark, so the app never passes for an official
+church publication, and it never uses the flame reds (`#BF0A30`, `#E5331B`), because in Kikapu red means Collected.
+
 ## Status colours (functional, never decorative)
 
 The brief asks for 7:1 contrast on status and actions, and for every status to show **a colour, a word and an icon**, so

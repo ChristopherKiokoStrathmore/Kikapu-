@@ -149,6 +149,46 @@ for the church. Brief section numbers refer to the build brief.
 - **D48. Moving the phase to 5 (Hand over) starts handout**, which sets the lock, if it has not been started already.
 - **D49. Staff codes are unique per event**, like device labels (D8), so the system can run another event.
 
+## Added while building the web app (21 and 22 December)
+
+- **D50. Slip numbers are not unique in the phone's copy.** Two gate phones can briefly hold the same slip number before
+  the server refuses one (`slip_taken`); a unique local index would make the server's copy fail to save. The server's
+  unique constraint is the guard.
+- **D51. Phone health on the board is amber, "Check this phone", never red**, because red means Collected.
+- **D52. The app icon is a basket, not the church's mark** (docs/brand.md). The manifest says "Kikapu: church food
+  day", short name "Kikapu", the name you chose, instead of the brief's "Food day".
+- **D53. Success messages are royal blue with a tick**, a separate banner kind, so a successful hand-over never looks
+  like a status colour and never like Collected.
+- **D54. Responses are parsed with `zod/mini`**, which tree-shakes; the first load is 126.6 KB gzipped of the 170 KB
+  budget.
+- **D55. Versions held back on purpose:** React Router 7 (8 needs React 19; the brief fixes React 18), TypeScript 6.0
+  (typescript-eslint supports below 6.1), jsdom 26 (newer needs Node 24.15; this machine has 24.11). Node 24 (D1).
+- **D56. Lorry and admin sign-ins receive the event's key-hash secret (`key_secret`)**, which D25 needs: the phone
+  hashes a typed whole number and matches it against the masked keys. RISK: a phone holding the secret and every
+  house's hash lets anyone who copies its storage recover every member's phone number by trying all Kenyan mobile
+  numbers, which takes minutes at most on a laptop. Masking then protects against looking at the screen, not against a
+  stolen or copied phone. To switch it off, stop sending `key_secret` in `apps/accounts/services.py`: lorry search then
+  falls back to the last 3 digits, shown with names to confirm (built and tested). ASSUMPTION: kept as the plan
+  said, for you to decide (see O8, whose phones these are).
+- **D57. Dates come from Nairobi time, never from UTC.** `now().date()` is the UTC date, which is still yesterday until
+  3 am in Nairobi: sign-in tokens issued after midnight were already expired, and the guest purge would have run up to
+  3 hours early. `apps/core/timeutil.today()` and `local_date()` are used instead; the end-to-end test found it at
+  00:05 on 22 December, and `test_a_token_issued_after_midnight_lasts_until_that_night` keeps it fixed.
+- **D58. Signing in to a different event holds back what is waiting from the old one.** Those actions are marked not
+  saved (`other_event`) and listed, never sent under the new event's sign-in. A new role in the same event clears the
+  copy and lays the waiting actions on it again.
+- **D59. No public source maps.** Vercel would serve them to anyone. Turn them on together with a Sentry upload step.
+- **D60. The administrator's screens read the server directly** (TanStack Query, a separate chunk) and need a
+  connection. Paper catch-up is an action, so it goes through the outbox like every other change.
+- **D61. The end-to-end tests block the service worker** and run against their own database (`kikapu_e2e`, through
+  `web/scripts/e2e-api.sh`), so local data is never touched. Reloading offline is therefore not tested automatically:
+  check it by hand on a real phone (runbook, the day before).
+- **D62. Backups are taken by hand** (`backup` workflow): `pg_dump` in custom format, encrypted with `age` to the data
+  owner's public key, kept 14 days as a workflow artifact. Needs `PRODUCTION_DATABASE_URL` and
+  `BACKUP_AGE_RECIPIENT` in a GitHub environment called `production`.
+- **D63. The load script (`load/k6-day.js`) has not been run yet**: k6 is not installed here. Run it against a seeded
+  copy, never production.
+
 ## OPEN (brief section 20)
 
 - O1. Named data owner (likely the administrator).
