@@ -119,9 +119,10 @@ export function Login() {
             label={copy.login.staffCode}
             hint={copy.login.staffCodeHint}
             value={staffCode}
-            onChange={(event) => setStaffCode(event.target.value.toUpperCase())}
-            autoComplete="username"
-            autoCapitalize="characters"
+            onChange={(event) => setStaffCode(event.target.value)}
+            type="tel"
+            inputMode="tel"
+            autoComplete="tel"
             spellCheck={false}
             required
           />

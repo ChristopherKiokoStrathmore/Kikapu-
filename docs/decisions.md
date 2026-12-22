@@ -148,6 +148,10 @@ for the church. Brief section numbers refer to the build brief.
 - **D47. Named deacons get the review flags in their feed whatever their role**, so a deacon on a Gate login can review.
 - **D48. Moving the phase to 5 (Hand over) starts handout**, which sets the lock, if it has not been started already.
 - **D49. Staff codes are unique per event**, like device labels (D8), so the system can run another event.
+- **D64. Staff sign in with their own phone number and PIN** (22 Dec 2026, at the user's request), stored normalised in
+  `staff_code` like a household phone, so 0712 345 678 and +254712345678 are the same person. The API field keeps its
+  name to avoid touching the outbox. Other phones never see a staff member's number: handovers, conflicts, the deacon
+  list and the internal export show the person's name instead (CLAUDE.md: mask phone numbers).
 
 ## Added while building the web app (21 and 22 December)
 

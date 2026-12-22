@@ -6,6 +6,7 @@
 import { copy } from '../copy/en-GB'
 import { nextChurchId } from '../lib/churchId'
 import { requestPersistence } from '../lib/device'
+import { tryNormalisePhone } from '../lib/normalise'
 import { afterWrongPin, checkPin, makeVerifier, MAX_LOCAL_TRIES, type PinVerifier } from '../lib/pinVerifier'
 import { uuid7 } from '../lib/uuid7'
 import { api, setAuth } from './api'
@@ -44,7 +45,7 @@ export const authStore = createStore<AuthState>({
 
 function activate(session: Session | null): void {
   setAuth(session?.token ? { token: session.token, deviceId: session.device.id } : null)
-  if (session) setOptimisticContext({ deviceLabel: session.device.label, staffCode: session.staff.code })
+  if (session) setOptimisticContext({ deviceLabel: session.device.label, staffName: session.staff.name })
 }
 
 export function signedIn(): boolean {
@@ -83,10 +84,15 @@ export async function installId(): Promise<string> {
   return id
 }
 
+/** +254712345678 back to 0712345678, the way people write their own number. */
+function localPhone(stored: string): string {
+  return /^\+254[17]\d{8}$/.test(stored) ? `0${stored.slice(4)}` : stored
+}
+
 export async function rememberedSignIn(): Promise<{ deviceLabel: string; staffCode: string }> {
   return {
     deviceLabel: (await getMeta<string>('deviceLabel')) ?? '',
-    staffCode: (await getMeta<string>('lastStaffCode')) ?? '',
+    staffCode: localPhone((await getMeta<string>('lastStaffCode')) ?? ''),
   }
 }
 
@@ -96,7 +102,8 @@ export async function signIn(staffCode: string, pin: string, deviceLabel: string
     method: 'POST',
     anonymous: true,
     body: {
-      staff_code: staffCode.trim().toUpperCase(),
+      // The same normalising as the server, so 0712 345 678 and +254712345678 are one person.
+      staff_code: tryNormalisePhone(staffCode) ?? staffCode.trim(),
       pin,
       device_id: install,
       device_label: deviceLabel.trim(),

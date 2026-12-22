@@ -172,7 +172,6 @@ export interface Device {
 
 export interface Deacon {
   id: string
-  code: string
   name: string
 }
 

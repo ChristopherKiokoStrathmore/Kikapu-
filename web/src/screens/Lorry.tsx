@@ -270,7 +270,7 @@ function VouchSheet({
             <select value={deacon} onChange={(event) => setDeacon(event.target.value)}>
               {deacons.map((d) => (
                 <option key={d.id} value={d.id}>
-                  {d.name} ({d.code})
+                  {d.name}
                 </option>
               ))}
             </select>

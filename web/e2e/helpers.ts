@@ -1,6 +1,6 @@
 import { devices, expect, type Browser, type Page } from '@playwright/test'
 
-/** seed_demo's PIN for every demo staff code. Demo data only. */
+/** seed_demo's PIN for every demo staff phone number. Demo data only. */
 export const DEMO_PIN = '1234'
 export const BASE_URL = process.env.KIKAPU_WEB_URL ?? 'http://localhost:4173'
 
@@ -17,7 +17,7 @@ export async function phone(browser: Browser, label: string, staffCode: string):
   const page = await context.newPage()
   await page.goto('/login')
   await page.getByLabel('Phone label').fill(label)
-  await page.getByLabel('Staff code').fill(staffCode)
+  await page.getByRole('textbox', { name: /^Phone number/ }).fill(staffCode)
   const pad = page.getByRole('group', { name: 'PIN' })
   for (const digit of DEMO_PIN) await pad.getByRole('button', { name: digit, exact: true }).click()
   await page.getByRole('button', { name: 'Sign in', exact: true }).click()

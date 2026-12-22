@@ -3,6 +3,8 @@
 
 from rest_framework.throttling import SimpleRateThrottle
 
+from apps.registry.normalise import try_normalise_phone
+
 
 class PinIpThrottle(SimpleRateThrottle):
     scope = "pin_ip"
@@ -16,7 +18,8 @@ class PinStaffThrottle(SimpleRateThrottle):
 
     def get_cache_key(self, request, view):
         data = request.data if isinstance(request.data, dict) else {}
-        code = str(data.get("staff_code", "")).strip().upper()
+        raw = str(data.get("staff_code", "")).strip()
+        code = try_normalise_phone(raw) or raw.upper()
         if not code:
             return None
         return self.cache_format % {"scope": self.scope, "ident": code}

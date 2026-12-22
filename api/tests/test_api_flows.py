@@ -193,8 +193,10 @@ def test_device_and_staff_admin(api, staff, devices):
     )
     assert response.status_code == 200
     response = admin.post(f"/api/v1/staff/{staff['desk'].pk}/revoke", {"reason": "Left early"}, format="json")
-    assert response.json()["staff"]["code"] == "D-01"
+    assert response.json()["staff"]["code"] == "+254700000101"
     response = admin.post(f"/api/v1/staff/{staff['desk'].pk}/unlock", {}, format="json")
     assert response.status_code == 200
     assert admin.get("/api/v1/staff").status_code == 200
-    assert api("lorry").get("/api/v1/deacons").json()["deacons"][0]["code"] in ("D-02", "G-02")
+    deacon = api("lorry").get("/api/v1/deacons").json()["deacons"][0]
+    assert deacon["name"] in ("John Mutua", "Grace Wambui")
+    assert "code" not in deacon  # a staff member's phone number never reaches another phone

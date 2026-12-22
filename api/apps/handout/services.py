@@ -60,7 +60,7 @@ def handout_payload(handout: Handout) -> dict[str, Any]:
         "slip_number": handout.guest_slip_number,
         "basket_size": handout.basket_size,
         "device": handout.device.label if handout.device_id and handout.device else None,
-        "staff": handout.staff.staff_code if handout.staff_id and handout.staff else None,
+        "staff": handout.staff.display_name if handout.staff_id and handout.staff else None,
         "vouched_by": handout.vouched_by.display_name
         if handout.vouched_by_id and handout.vouched_by
         else None,
@@ -85,13 +85,13 @@ def conflict_payload(conflict: Conflict) -> dict[str, Any]:
         "winning": {
             "handout_id": str(winning.id),
             "device": winning.device.label if winning.device else None,
-            "staff": winning.staff.staff_code if winning.staff else None,
+            "staff": winning.staff.display_name if winning.staff else None,
             "at": iso(winning.handed_at_device),
         },
         "losing": {
             "action_id": str(conflict.losing_action_id),
             "device": conflict.losing_device.label if conflict.losing_device else None,
-            "staff": conflict.losing_staff.staff_code if conflict.losing_staff else None,
+            "staff": conflict.losing_staff.display_name if conflict.losing_staff else None,
             "at": iso(conflict.losing_time),
         },
         # A claim that reached the server long after it was made was handed over without a check:
@@ -129,7 +129,7 @@ def already_collected(winning: Handout, *, household: Household | None = None) -
             "household_name": household.display_name if household else None,
             "slip_number": winning.guest_slip_number,
             "device": winning.device.label if winning.device else None,
-            "staff": winning.staff.staff_code if winning.staff else None,
+            "staff": winning.staff.display_name if winning.staff else None,
             "staff_name": winning.staff.display_name if winning.staff else None,
             "at": iso(winning.handed_at_device),
         },
@@ -319,7 +319,7 @@ def _hand_out_basket(ctx: Ctx, handout_id, payload: dict, source: str) -> Result
             "household_id": str(household.id),
             "basket_size": handout.basket_size,
             "handed_at": iso(handed_at),
-            "vouched_by": vouched_by.staff_code if vouched_by else None,
+            "vouched_by": vouched_by.display_name if vouched_by else None,
             "outside_range": handout.outside_range,
             "copy_age_seconds": copy_age,
             "flagged_after_copy": flagged_after_copy,

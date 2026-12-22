@@ -338,7 +338,7 @@ def internal_workbook(ctx: Ctx) -> bytes:
                 h.guest_slip_number or "",
                 h.basket_size,
                 h.device.label if h.device else "",
-                h.staff.staff_code if h.staff else "",
+                h.staff.display_name if h.staff else "",
                 iso(h.handed_at_device),
                 iso(h.voided_at),
                 h.void_reason,

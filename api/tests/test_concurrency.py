@@ -26,7 +26,7 @@ def test_twenty_phones_claim_one_household_at_once(event, register, delivered):
     phones = []
     for n in range(THREADS):
         device = DeviceFactory(event=event, label=f"Lorry {n + 10}", short_code=f"Z{n}")
-        staff = StaffFactory(event=event, staff_code=f"Z-{n:02d}", role="lorry")
+        staff = StaffFactory(event=event, staff_code=f"+25479{n:07d}", role="lorry")
         phones.append((staff.pk, device.pk))
 
     barrier = threading.Barrier(THREADS)

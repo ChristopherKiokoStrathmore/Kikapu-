@@ -19,6 +19,7 @@ from apps.core.timeutil import now, today
 from apps.core.uuid7 import uuid7
 from apps.guests.models import SlipBook
 from apps.guests.services import register_guest
+from apps.registry.normalise import normalise_phone
 from apps.registry.services import create_household
 from apps.stock.models import BasketKind, Recipe, StockItem
 from apps.stock.services import record_counts, seed_defaults
@@ -98,16 +99,16 @@ DEVICES = [(f"Desk {n}", f"D{n}") for n in range(1, 7)] + [
     ("Spare 2", "S2"),
 ]
 STAFF = [
-    ("D-01", "Grace Wambui", Role.DESK, True),
-    ("D-02", "Peter Kamau", Role.DESK, False),
-    ("D-03", "Faith Achieng", Role.DESK, False),
-    ("D-04", "James Mwangi", Role.DESK, True),
-    ("D-05", "Esther Chebet", Role.DESK, False),
-    ("D-06", "David Kiprop", Role.DESK, False),
-    ("L-01", "Brian Otieno", Role.LORRY, False),
-    ("L-02", "Lucy Njoroge", Role.LORRY, False),
-    ("G-01", "Ruth Kariuki", Role.GATE, True),
-    ("A-01", "Samuel Mutua", Role.ADMIN, False),
+    ("0700000101", "Grace Wambui", Role.DESK, True),
+    ("0700000102", "Peter Kamau", Role.DESK, False),
+    ("0700000103", "Faith Achieng", Role.DESK, False),
+    ("0700000104", "James Mwangi", Role.DESK, True),
+    ("0700000105", "Esther Chebet", Role.DESK, False),
+    ("0700000106", "David Kiprop", Role.DESK, False),
+    ("0700000201", "Brian Otieno", Role.LORRY, False),
+    ("0700000202", "Lucy Njoroge", Role.LORRY, False),
+    ("0700000301", "Ruth Kariuki", Role.GATE, True),
+    ("0700000401", "Samuel Mutua", Role.ADMIN, False),
 ]
 
 
@@ -132,7 +133,7 @@ class Command(BaseCommand):
                 for label, code in DEVICES
             }
             staff = {code: self._staff(event, code, name, role, deacon) for code, name, role, deacon in STAFF}
-        desks = [staff[f"D-0{n}"] for n in range(1, 7)]
+        desks = [staff[f"070000010{n}"] for n in range(1, 7)]
 
         made = 0
         phones_used: set[str] = set()
@@ -172,7 +173,7 @@ class Command(BaseCommand):
         guests = options["guests"]
         if guests:
             SlipBook.objects.create(event=event, first_number=1, last_number=guests + 200, stamped_by="Demo")
-            gate = staff["G-01"]
+            gate = staff["0700000301"]
             for slip in range(1, guests + 1):
                 ctx = Ctx(event=event, staff=gate, device=devices["Gate 1"], at=now())
                 has_phone = rng.random() < 0.6
@@ -188,19 +189,23 @@ class Command(BaseCommand):
                     },
                 )
 
-        self._deliver(event, staff["A-01"], devices["Admin 1"], guests)
+        self._deliver(event, staff["0700000401"], devices["Admin 1"], guests)
         if not options["live"]:
             Event.objects.filter(id=event.id).update(status=Event.Status.SETUP)
         self.stdout.write(
             self.style.SUCCESS(f"Created {event.name} ({event.id}): {made} households, {guests} guests.")
         )
         self.stdout.write(
-            "Staff codes (PIN 1234 for all, demo only): " + ", ".join(f"{c} {r}" for c, _, r, _ in STAFF)
+            "Staff phone numbers (PIN 1234 for all, demo only): "
+            + ", ".join(f"{c} {r}" for c, _, r, _ in STAFF)
         )
         self.stdout.write("Phone labels: " + ", ".join(label for label, _ in DEVICES))
 
-    def _staff(self, event, code, name, role, deacon) -> Staff:
-        user = get_user_model().objects.create(username=f"staff-{event.id.hex[:8]}-{code}", first_name=name)
+    def _staff(self, event, phone, name, role, deacon) -> Staff:
+        code = normalise_phone(phone)
+        user = get_user_model().objects.create(
+            username=f"staff-{event.id.hex[:8]}-{code.lstrip('+')}", first_name=name
+        )
         user.set_unusable_password()
         user.save()
         group, _ = Group.objects.get_or_create(name=ROLE_GROUPS[role])

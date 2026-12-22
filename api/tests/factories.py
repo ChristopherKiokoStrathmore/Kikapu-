@@ -40,7 +40,7 @@ class StaffFactory(factory.django.DjangoModelFactory):
 
     user = factory.SubFactory(UserFactory)
     event = factory.SubFactory(EventFactory)
-    staff_code = factory.Sequence(lambda n: f"K-{n:02d}")
+    staff_code = factory.Sequence(lambda n: f"+25471{n:07d}")
     display_name = factory.Sequence(lambda n: f"Staff {n}")
     role = "desk"
     pin_hash = factory.LazyFunction(lambda: make_password(PIN))

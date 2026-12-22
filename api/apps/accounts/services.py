@@ -15,6 +15,7 @@ from apps.core.models import Event
 from apps.core.permissions import ADMIN, require_role
 from apps.core.refs import missing, parse_uuid, require_reason
 from apps.core.timeutil import end_of_day, iso, local_date, now
+from apps.registry.normalise import try_normalise_phone
 
 from .authentication import hash_token
 from .models import Device, DeviceSession, Staff
@@ -64,11 +65,13 @@ def _find_staff(code: str) -> Staff | None:
 
 def pin_login(data: dict) -> dict[str, Any]:
     """Returns the session, or raises. A wrong PIN is committed before the error is raised."""
-    code = str(data.get("staff_code") or "").strip().upper()
+    raw_phone = str(data.get("staff_code") or "").strip()
     pin = str(data.get("pin") or "").strip()
     label = str(data.get("device_label") or "").strip()
-    if not code or not pin:
-        raise ApiError("validation_error", "Type your staff code and PIN.")
+    if not raw_phone or not pin:
+        raise ApiError("validation_error", "Type your phone number and PIN.")
+    # Staff sign in with their own phone number, stored normalised: 0712 345 678 and +254712345678 match.
+    code = try_normalise_phone(raw_phone)
     try:
         install_id = parse_uuid(data.get("device_id"), "device_id")
     except ApiError:
@@ -76,10 +79,10 @@ def pin_login(data: dict) -> dict[str, Any]:
 
     failure: ApiError | None = None
     with transaction.atomic():
-        staff = _find_staff(code)
+        staff = _find_staff(code) if code else None
         moment = now()
         if staff is None or not staff.active:
-            failure = ApiError("pin_invalid", "That staff code or PIN is not right.", {"tries_left": None})
+            failure = ApiError("pin_invalid", "That phone number or PIN is not right.", {"tries_left": None})
         elif staff.locked_until and staff.locked_until > moment:
             failure = ApiError(
                 "pin_locked",
@@ -100,7 +103,7 @@ def pin_login(data: dict) -> dict[str, Any]:
             else:
                 failure = ApiError(
                     "pin_invalid",
-                    "That staff code or PIN is not right.",
+                    "That phone number or PIN is not right.",
                     {"tries_left": MAX_TRIES - staff.failed_tries},
                 )
             staff.save(update_fields=["failed_tries", "locked_until", "updated_at"])
@@ -108,7 +111,7 @@ def pin_login(data: dict) -> dict[str, Any]:
         raise failure
 
     with transaction.atomic():
-        staff = _find_staff(code)
+        staff = _find_staff(code) if code else None
         assert staff is not None
         event = staff.event
         device = _claim_device(event, label, install_id)

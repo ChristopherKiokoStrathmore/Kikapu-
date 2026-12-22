@@ -59,7 +59,7 @@ def household_payload(household: Household) -> dict:
             {
                 "handout_id": str(handout.id),
                 "device": handout.device.label if handout.device else None,
-                "staff": handout.staff.staff_code if handout.staff else None,
+                "staff": handout.staff.display_name if handout.staff else None,
                 "at": iso(handout.handed_at_device),
                 "vouched_by": handout.vouched_by.display_name if handout.vouched_by else None,
             }

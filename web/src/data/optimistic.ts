@@ -25,7 +25,7 @@ export type AnyRow = StoredHousehold | StoredPerson | StoredGuest | StoredFlag
 
 export interface OptimisticContext {
   deviceLabel: string
-  staffCode: string
+  staffName: string
 }
 
 type Payload = Record<string, unknown>
@@ -171,7 +171,7 @@ export function mutate(
           collected: {
             handout_id: item.id,
             device: ctx.deviceLabel,
-            staff: ctx.staffCode,
+            staff: ctx.staffName,
             at: item.at,
             vouched_by: null,
             waiting: true,

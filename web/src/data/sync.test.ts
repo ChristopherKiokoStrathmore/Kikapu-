@@ -64,7 +64,7 @@ let engine: SyncEngine
 
 beforeEach(async () => {
   useDatabase(new KikapuDb(`sync-${Math.random()}`))
-  setOptimisticContext({ deviceLabel: 'Desk 1', staffCode: 'D-01' })
+  setOptimisticContext({ deviceLabel: 'Desk 1', staffName: 'Mary Wanjiru' })
   setAuth({ token: 't', deviceId: 'dev-1' })
   authStore.set({ ready: true, session, locked: false, persisted: null, reason: null })
   engine = new SyncEngine()

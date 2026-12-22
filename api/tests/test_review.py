@@ -46,7 +46,7 @@ def test_deacon_vouches_with_a_reason_and_the_house_turns_green(register, ctx):
     assert Household.objects.get(id=result["household"]["id"]).status == "green"
     log = AuditLog.objects.get(action="flag.resolve")
     assert log.reason == "Known family"
-    assert log.actor_staff.staff_code == "D-02"
+    assert log.actor_staff.staff_code == "+254700000102"
 
 
 def test_deacon_cannot_approve_own_family(register, ctx, staff):

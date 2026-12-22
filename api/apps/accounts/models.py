@@ -21,7 +21,7 @@ class Staff(TimeStamped):
 
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="staff")
     event = models.ForeignKey("core.Event", on_delete=models.CASCADE, related_name="staff")
-    staff_code = models.CharField(max_length=8)
+    staff_code = models.CharField(max_length=16, help_text="Staff phone number, normalised")
     display_name = models.CharField(max_length=80)
     role = models.CharField(max_length=8, choices=Role.choices)
     is_named_deacon = models.BooleanField(default=False)

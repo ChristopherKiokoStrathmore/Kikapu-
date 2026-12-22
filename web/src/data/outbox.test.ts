@@ -43,7 +43,7 @@ const newHousehold = {
 
 beforeEach(() => {
   useDatabase(new KikapuDb(`outbox-${Math.random()}`))
-  setOptimisticContext({ deviceLabel: 'Lorry 2', staffCode: 'L-02' })
+  setOptimisticContext({ deviceLabel: 'Lorry 2', staffName: 'Kevin Otieno' })
 })
 
 describe('the outbox state machine', () => {

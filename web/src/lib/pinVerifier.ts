@@ -8,6 +8,7 @@ export const PIN_ITERATIONS = 200_000
 export const MAX_LOCAL_TRIES = 5
 
 export interface PinVerifier {
+  /** The staff member's phone number, normalised exactly as the server stores it. */
   staffCode: string
   salt: string
   hash: string

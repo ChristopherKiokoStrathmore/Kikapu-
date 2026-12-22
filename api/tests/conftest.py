@@ -41,17 +41,35 @@ def devices(event):
 @pytest.fixture
 def staff(event):
     return {
-        "desk": StaffFactory(event=event, staff_code="D-01", display_name="Mary Wanjiru", role="desk"),
+        "desk": StaffFactory(
+            event=event, staff_code="+254700000101", display_name="Mary Wanjiru", role="desk"
+        ),
         "deacon": StaffFactory(
-            event=event, staff_code="D-02", display_name="John Mutua", role="desk", is_named_deacon=True
+            event=event,
+            staff_code="+254700000102",
+            display_name="John Mutua",
+            role="desk",
+            is_named_deacon=True,
         ),
         "deacon2": StaffFactory(
-            event=event, staff_code="G-02", display_name="Grace Wambui", role="gate", is_named_deacon=True
+            event=event,
+            staff_code="+254700000302",
+            display_name="Grace Wambui",
+            role="gate",
+            is_named_deacon=True,
         ),
-        "lorry": StaffFactory(event=event, staff_code="L-01", display_name="Kevin Otieno", role="lorry"),
-        "lorry2": StaffFactory(event=event, staff_code="L-02", display_name="Peter Kamau", role="lorry"),
-        "gate": StaffFactory(event=event, staff_code="G-01", display_name="Faith Achieng", role="gate"),
-        "admin": StaffFactory(event=event, staff_code="A-01", display_name="Samuel Mutua", role="admin"),
+        "lorry": StaffFactory(
+            event=event, staff_code="+254700000201", display_name="Kevin Otieno", role="lorry"
+        ),
+        "lorry2": StaffFactory(
+            event=event, staff_code="+254700000202", display_name="Peter Kamau", role="lorry"
+        ),
+        "gate": StaffFactory(
+            event=event, staff_code="+254700000301", display_name="Faith Achieng", role="gate"
+        ),
+        "admin": StaffFactory(
+            event=event, staff_code="+254700000401", display_name="Samuel Mutua", role="admin"
+        ),
     }
 
 

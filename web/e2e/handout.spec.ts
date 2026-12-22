@@ -5,10 +5,10 @@ import { freshPhone, handOverButton, openAtLorry, phone, register } from './help
 
 test('a household registered at a desk collects once at the lorry', async ({ browser }) => {
   const number = freshPhone()
-  const desk = await phone(browser, 'Desk 1', 'D-01')
+  const desk = await phone(browser, 'Desk 1', '0700000101')
   await register(desk, number, 'Zawadi Nduta')
 
-  const lorry = await phone(browser, 'Lorry 1', 'L-01')
+  const lorry = await phone(browser, 'Lorry 1', '0700000201')
   await openAtLorry(lorry, number, 'Zawadi Nduta')
   await handOverButton(lorry).click()
   await expect(lorry.getByText('Handed over: Zawadi Nduta.')).toBeVisible()
@@ -23,11 +23,11 @@ test('two lorry phones offline hand over the same house: one wins, one is told a
   browser,
 }) => {
   const number = freshPhone()
-  const desk = await phone(browser, 'Desk 2', 'D-02')
+  const desk = await phone(browser, 'Desk 2', '0700000102')
   await register(desk, number, 'Baraka Nduta')
 
-  const first = await phone(browser, 'Lorry 2', 'L-02')
-  const second = await phone(browser, 'Spare 1', 'L-01')
+  const first = await phone(browser, 'Lorry 2', '0700000202')
+  const second = await phone(browser, 'Spare 1', '0700000201')
   await openAtLorry(first, number, 'Baraka Nduta')
   await openAtLorry(second, number, 'Baraka Nduta')
 
@@ -44,7 +44,7 @@ test('two lorry phones offline hand over the same house: one wins, one is told a
   await expect(second.getByRole('button', { name: /action was not saved/ })).toBeVisible({ timeout: 30_000 })
   await expect(second.getByText('Collected').first()).toBeVisible()
 
-  const admin = await phone(browser, 'Admin 1', 'A-01')
+  const admin = await phone(browser, 'Admin 1', '0700000401')
   await admin.goto('/admin/conflicts')
   await expect(admin.getByText(/Baraka Nduta/).first()).toBeVisible()
 })

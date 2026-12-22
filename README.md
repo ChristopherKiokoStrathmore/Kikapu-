@@ -36,8 +36,8 @@ uv run python manage.py runserver
 cd web && pnpm install && pnpm dev            # http://localhost:5173, /api goes to :8000
 ```
 
-Sign in with a phone label (for example `Desk 1`, `Lorry 1`, `Gate 1`, `Admin 1`) and a staff code (`D-01`, `L-01`,
-`G-01`, `A-01`).
+Sign in with a phone label (for example `Desk 1`, `Lorry 1`, `Gate 1`, `Admin 1`) and a demo staff phone number
+(`0700000101` desk, `0700000201` lorry, `0700000301` gate, `0700000401` admin).
 
 ## Checks
 

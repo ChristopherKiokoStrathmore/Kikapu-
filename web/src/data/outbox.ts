@@ -16,7 +16,7 @@ import {
 } from './optimistic'
 import type { ActionType, ApiErrorBody, Household, OutboxItem, StoredHousehold, Touch } from './types'
 
-let context: OptimisticContext = { deviceLabel: '', staffCode: '' }
+let context: OptimisticContext = { deviceLabel: '', staffName: '' }
 const settleListeners = new Set<(item: OutboxItem) => void>()
 const enqueueListeners = new Set<() => void>()
 

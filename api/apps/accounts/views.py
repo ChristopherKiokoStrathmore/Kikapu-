@@ -38,9 +38,7 @@ class DeaconListView(KikapuView):
     def get(self, request: Request) -> Response:
         ctx = self.ctx(request)
         deacons = Staff.objects.filter(event=ctx.event, is_named_deacon=True, active=True)
-        return Response(
-            {"deacons": [{"id": str(s.pk), "code": s.staff_code, "name": s.display_name} for s in deacons]}
-        )
+        return Response({"deacons": [{"id": str(s.pk), "name": s.display_name} for s in deacons]})
 
 
 class DeviceListView(KikapuView):

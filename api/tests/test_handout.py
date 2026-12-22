@@ -41,7 +41,7 @@ def test_second_claim_is_refused_with_who_where_and_when(register, ctx):
     error = second.body["error"]
     assert error["code"] == "already_collected"
     assert error["details"]["device"] == "Lorry 1"
-    assert error["details"]["staff"] == "L-01"
+    assert error["details"]["staff"] == "Kevin Otieno"  # a name, never a phone number
     assert error["details"]["handout_id"] == first.body["handout"]["id"]
     assert "Lorry 1" in error["message"]
     conflict = Conflict.objects.get()

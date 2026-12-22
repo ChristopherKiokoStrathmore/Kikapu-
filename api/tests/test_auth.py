@@ -37,14 +37,19 @@ def test_wrong_pin_counts_down_then_locks_for_15_minutes(staff, devices, client)
     for tries_left in (4, 3, 2, 1):
         response = client.post(
             "/api/v1/auth/pin",
-            {"staff_code": "D-01", "pin": "0000", "device_id": str(uuid.uuid4()), "device_label": "Desk 1"},
+            {
+                "staff_code": "0700000101",
+                "pin": "0000",
+                "device_id": str(uuid.uuid4()),
+                "device_label": "Desk 1",
+            },
             content_type="application/json",
         )
         assert response.status_code == 401
         assert response.json()["error"]["details"]["tries_left"] == tries_left
     response = client.post(
         "/api/v1/auth/pin",
-        {"staff_code": "D-01", "pin": "0000", "device_id": str(uuid.uuid4()), "device_label": "Desk 1"},
+        {"staff_code": "0700000101", "pin": "0000", "device_id": str(uuid.uuid4()), "device_label": "Desk 1"},
         content_type="application/json",
     )
     assert response.status_code == 423
@@ -52,7 +57,7 @@ def test_wrong_pin_counts_down_then_locks_for_15_minutes(staff, devices, client)
     # Even the right PIN is refused while locked.
     response = client.post(
         "/api/v1/auth/pin",
-        {"staff_code": "D-01", "pin": PIN, "device_id": str(uuid.uuid4()), "device_label": "Desk 1"},
+        {"staff_code": "0700000101", "pin": PIN, "device_id": str(uuid.uuid4()), "device_label": "Desk 1"},
         content_type="application/json",
     )
     assert response.status_code == 423
@@ -151,3 +156,33 @@ def test_guest_purge_uses_the_local_date(event, monkeypatch):
     late = datetime(2026, 12, 25, 1, 0, tzinfo=ZoneInfo("Africa/Nairobi")).astimezone(ZoneInfo("UTC"))
     monkeypatch.setattr("django.utils.timezone.now", lambda: late)
     assert today() == date(2026, 12, 25)
+
+
+@pytest.mark.parametrize("typed", ["0700000101", "+254700000101", "0700 000 101", "254700000101"])
+def test_staff_sign_in_with_their_phone_number_in_any_common_format(staff, devices, typed):
+    session = pin_login(
+        {"staff_code": typed, "pin": PIN, "device_id": str(uuid.uuid4()), "device_label": "Desk 1"}
+    )
+    assert session["staff"]["code"] == "+254700000101"
+
+
+def test_a_number_that_is_not_a_phone_is_refused_like_a_wrong_pin(staff, devices):
+    from apps.core.errors import ApiError
+
+    with pytest.raises(ApiError) as caught:
+        pin_login(
+            {"staff_code": "D-01", "pin": PIN, "device_id": str(uuid.uuid4()), "device_label": "Desk 1"}
+        )
+    assert caught.value.code == "pin_invalid"
+    assert caught.value.message == "That phone number or PIN is not right."
+
+
+def test_create_staff_needs_a_valid_phone_number(event):
+    from django.core.management import CommandError, call_command
+
+    from apps.accounts.models import Staff
+
+    with pytest.raises(CommandError, match="not a valid mobile number"):
+        call_command("create_staff", phone="12345", name="Mary Wanjiru", role="desk", pin="1234")
+    call_command("create_staff", phone="0712 345 678", name="Mary Wanjiru", role="desk", pin="1234")
+    assert Staff.objects.get(display_name="Mary Wanjiru").staff_code == "+254712345678"
