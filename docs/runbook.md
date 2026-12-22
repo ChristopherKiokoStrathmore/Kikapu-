@@ -8,7 +8,7 @@ Times are typical. The app never hard-codes them: the administrator moves the ev
 - Create the production event in Django admin (status `setup`, date, name), or run
   `python manage.py create_event --name "Christmas food day" --date 2026-12-25`.
 - Create staff and PINs: each person signs in with their own mobile number and a 4 to 6 digit PIN, one role each
-  (Desk, Lorry, Gate, Admin): `python manage.py create_staff --phone 07XXXXXXXX --name "..." --role desk`.
+  (Desk, Lorry, Gate, Admin): `python manage.py create_staff --phone 07XXXXXXXX --name "..." --role desk`. Easier: add them on the Staff screen (admin or developer), or add `--default-pin` here. Either way their PIN is 1234 and they choose their own at first sign-in, which needs internet.
   Tick `is_named_deacon` for the 3 or 4 named deacons and set their own household once it is registered.
 - Create device labels (Desk 1 to Desk 7, Lorry 1, Lorry 2, Gate 1, Admin 1, Spare 1, Spare 2), each with a unique
   short code (D1, L1, G1, A1, S1 and so on).
