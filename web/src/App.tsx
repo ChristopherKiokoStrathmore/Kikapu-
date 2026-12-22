@@ -7,6 +7,7 @@ import { engine } from './data/sync'
 import type { EventInfo, Role } from './data/types'
 import { DeskScreen } from './screens/Desk'
 import { GateScreen } from './screens/Gate'
+import { ChoosePin } from './screens/ChoosePin'
 import { LockScreen, Login } from './screens/Login'
 import { LorryScreen } from './screens/Lorry'
 import { ReviewScreen } from './screens/Review'
@@ -51,12 +52,15 @@ function SignedIn() {
   const { ready, session, locked } = useStore(authStore)
   const event = useMeta<EventInfo | null>('event', null)
   useIdleLock(event?.settings.idle_lock_minutes ?? 10)
+  const mustChange = Boolean(session?.staff.must_change_pin)
   useEffect(() => {
-    if (session?.token) void engine.start()
-  }, [session?.token])
+    // The server refuses everything but a PIN change until the default PIN is replaced.
+    if (session?.token && !mustChange) void engine.start()
+  }, [session?.token, mustChange])
   if (!ready) return <p className="muted">{copy.common.loading}</p>
   if (!session?.token) return <Navigate to="/login" replace />
   if (locked) return <LockScreen />
+  if (mustChange) return <ChoosePin />
   return <Outlet />
 }
 

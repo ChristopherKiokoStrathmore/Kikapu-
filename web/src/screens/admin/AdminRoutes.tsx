@@ -12,6 +12,7 @@ import { Phones } from './Phones'
 import { Settings } from './Settings'
 import { Stock } from './Stock'
 import { System } from './System'
+import { StaffScreen } from './Staff'
 import { Texts } from './Texts'
 
 const Reports = lazy(() => import('./Reports'))
@@ -38,6 +39,7 @@ export default function AdminRoutes() {
             <Route path="texts" element={<Texts />} />
             <Route path="audit" element={<Audit />} />
             <Route path="system" element={<System />} />
+            <Route path="staff" element={<StaffScreen />} />
           </Routes>
         </Suspense>
       </Shell>

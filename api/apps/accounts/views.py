@@ -3,11 +3,11 @@ from rest_framework.response import Response
 from rest_framework.views import APIView
 
 from apps.core.errors import ApiError
-from apps.core.permissions import ADMIN
+from apps.core.permissions import ADMIN, DEVELOPER
 from apps.core.timeutil import iso, now
 from apps.core.views import KikapuView
 
-from . import services
+from . import services, staff_admin
 from .models import Device, Staff
 from .throttles import PinIpThrottle, PinStaffThrottle
 
@@ -27,6 +27,8 @@ class PinLoginView(APIView):
 
 
 class LogoutView(KikapuView):
+    while_pin_change_due = True
+
     def post(self, request: Request) -> Response:
         services.logout(request.auth)
         return Response({"ok": True})
@@ -88,11 +90,16 @@ class DeviceReleaseView(DeviceRevokeView):
 
 
 class StaffListView(KikapuView):
-    allowed_roles = (ADMIN,)
+    """GET the staff list; POST {phone, name, role, is_named_deacon} adds someone with the default PIN."""
+
+    allowed_roles = (ADMIN, DEVELOPER)
 
     def get(self, request: Request) -> Response:
+        from django.db.models import Max
+
         ctx = self.ctx(request)
         moment = now()
+        rows = Staff.objects.filter(event=ctx.people_event).annotate(last_sign_in=Max("sessions__started_at"))
         return Response(
             {
                 "staff": [
@@ -101,11 +108,26 @@ class StaffListView(KikapuView):
                         "active": s.active,
                         "locked": bool(s.locked_until and s.locked_until > moment),
                         "locked_until": iso(s.locked_until),
+                        "last_sign_in": iso(s.last_sign_in),
                     }
-                    for s in Staff.objects.filter(event=ctx.people_event)
+                    for s in rows
                 ]
             }
         )
+
+    def post(self, request: Request) -> Response:
+        staff = staff_admin.create(self.ctx(request), self.body(request))
+        return Response({"staff": services.staff_payload(staff)}, status=201)
+
+
+class StaffEditView(KikapuView):
+    """POST /staff/<id> {name?, role?, is_named_deacon?}"""
+
+    allowed_roles = (ADMIN, DEVELOPER)
+
+    def post(self, request: Request, staff_id: str) -> Response:
+        staff = staff_admin.update(self.ctx(request), staff_id, self.body(request))
+        return Response({"staff": services.staff_payload(staff)})
 
 
 class StaffUnlockView(KikapuView):
@@ -116,7 +138,40 @@ class StaffUnlockView(KikapuView):
 
 
 class StaffRevokeView(KikapuView):
-    allowed_roles = (ADMIN,)
+    """Deactivate (no hard delete). Needs a reason; ends their sessions."""
+
+    allowed_roles = (ADMIN, DEVELOPER)
 
     def post(self, request: Request, staff_id: str) -> Response:
-        return Response(services.revoke_staff(self.ctx(request), staff_id, self.body(request)))
+        ctx = self.ctx(request)
+        staff = staff_admin.set_active(ctx, staff_id, False, self.body(request).get("reason"))
+        return Response({"staff": services.staff_payload(staff)})
+
+
+class StaffReactivateView(KikapuView):
+    allowed_roles = (ADMIN, DEVELOPER)
+
+    def post(self, request: Request, staff_id: str) -> Response:
+        ctx = self.ctx(request)
+        staff = staff_admin.set_active(ctx, staff_id, True, self.body(request).get("reason"))
+        return Response({"staff": services.staff_payload(staff)})
+
+
+class StaffResetPinView(KikapuView):
+    """Back to the default PIN; they must choose a new one at their next sign-in."""
+
+    allowed_roles = (ADMIN, DEVELOPER)
+
+    def post(self, request: Request, staff_id: str) -> Response:
+        staff = staff_admin.reset_pin(self.ctx(request), staff_id)
+        return Response({"staff": services.staff_payload(staff)})
+
+
+class ChangePinView(KikapuView):
+    """POST /auth/pin/change {old_pin, new_pin}: any role, and the only call allowed while a change is due."""
+
+    while_pin_change_due = True
+
+    def post(self, request: Request) -> Response:
+        staff = staff_admin.change_own_pin(self.ctx(request), self.body(request))
+        return Response({"staff": services.staff_payload(staff)})

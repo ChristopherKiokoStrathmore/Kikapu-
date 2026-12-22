@@ -164,6 +164,8 @@ export interface Staff {
   name: string
   role: Role
   is_named_deacon: boolean
+  /** New or reset staff: the app shows "Choose your PIN" before anything else. */
+  must_change_pin?: boolean
   own_household_id: string | null
 }
 

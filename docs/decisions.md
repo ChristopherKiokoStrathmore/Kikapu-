@@ -226,3 +226,15 @@ carries the event it was made in (`X-Event-Id`), so an action saved before a swi
 Practice can't start once real hand-overs exist. The audit log is append only, so wiping deletes the twin's data,
 closes the twin and starts a fresh one if practice is still on; the wipe is logged on the real event. Phones see a
 new event id in the sync reply, clear their copy and pull again.
+
+## D67. Staff are managed in the app, with a default PIN that must be changed
+
+Admin and developer can add, edit, deactivate, reactivate and reset staff on the Staff screen, without
+break-glass: this is the one exception to the developer being read-only. Nobody is ever deleted. New and reset staff
+get PIN 1234 (hashed like every PIN) and `must_change_pin`; the server refuses every call but the PIN change and
+sign-out until they choose their own. A new PIN is 4 to 6 digits and not 1234, 0000, 1111 or the last 4 digits of
+their phone. Every change is audited with before and after values, never a PIN or hash. Known risk: until a new
+person signs in, anyone who knows their phone number and the default PIN can sign in as them. Add people shortly
+before they need to sign in, and check the Staff screen for anyone still on the starting PIN.
+Sign-in always needs internet; the only offline PIN check is the idle lock, which uses the PIN typed at this
+session's sign-in and is updated when the PIN changes.

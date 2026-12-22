@@ -13,7 +13,7 @@ import { initialsOf } from '../ui/Layout'
 import { NumberPad, PinDots } from '../ui/NumberPad'
 import { Banner, type BannerMessage } from '../ui/Status'
 
-function Hero() {
+export function Hero() {
   return (
     <div className="auth-hero">
       <Weave className="weave" />

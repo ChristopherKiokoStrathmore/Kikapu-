@@ -700,7 +700,7 @@ function PracticeCard({
           <>
             <button
               type="button"
-              className="button"
+              className="btn primary"
               onClick={() =>
                 send({
                   path: '/practice/load',
@@ -712,21 +712,21 @@ function PracticeCard({
               <Icon name="plus" />
               {copy.practice.load}
             </button>
-            <button type="button" className="button secondary" onClick={() => setAsk('stop')}>
+            <button type="button" className="btn" onClick={() => setAsk('stop')}>
               {copy.practice.stop}
             </button>
           </>
         ) : (
-          <button type="button" className="button" onClick={() => setAsk('start')}>
+          <button type="button" className="btn primary" onClick={() => setAsk('start')}>
             {copy.practice.start}
           </button>
         )}
-        <button type="button" className="button secondary" onClick={() => setAsk('wipe')}>
+        <button type="button" className="btn" onClick={() => setAsk('wipe')}>
           <Icon name="trash" />
           {copy.practice.wipe}
         </button>
       </ActionBar>
-      <p className="hint">{on ? copy.practice.loadHint : copy.practice.startHint}</p>
+      <p className="muted small">{on ? copy.practice.loadHint : copy.practice.startHint}</p>
       {ask === 'start' || ask === 'stop' ? (
         <ConfirmSheet
           title={ask === 'start' ? copy.practice.start : copy.practice.stop}

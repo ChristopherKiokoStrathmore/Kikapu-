@@ -229,3 +229,29 @@ export async function takeChurchId(): Promise<string> {
     return result.id
   })
 }
+
+/** The same rules as the server (api/apps/accounts/staff_admin.py), for an answer before anything is sent. */
+export function pinProblem(pin: string, phone: string): string | null {
+  if (!/^\d{4,6}$/.test(pin)) return copy.pin.digits
+  if (['1234', '0000', '1111'].includes(pin)) return copy.pin.weak
+  if (pin === phone.replace(/\D/g, '').slice(-4)) return copy.pin.phone
+  return null
+}
+
+/** Change this person's PIN on the server, then the PIN the idle lock checks on this phone. Needs internet. */
+export async function changePin(oldPin: string, newPin: string): Promise<void> {
+  const session = authStore.get().session
+  if (!session) return
+  const raw = await api<{ staff: Staff }>('/auth/pin/change', {
+    method: 'POST',
+    body: { old_pin: oldPin, new_pin: newPin },
+  })
+  const next: Session = { ...session, staff: { ...session.staff, ...raw.staff, must_change_pin: false } }
+  const verifier = await makeVerifier(newPin, next.staff.code)
+  await db.transaction('rw', db.meta, async () => {
+    await setMeta('session', next)
+    await setMeta('verifier', verifier)
+    await setMeta('localTries', 0)
+  })
+  authStore.set((state) => ({ ...state, session: next }))
+}

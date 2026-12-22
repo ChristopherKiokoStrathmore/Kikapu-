@@ -54,8 +54,11 @@ class IsSignedIn(BasePermission):
     def has_permission(self, request, view) -> bool:
         if getattr(view, "public", False):
             return True
-        if session_of(request) is None:
+        session = session_of(request)
+        if session is None:
             raise ApiError("token_invalid", "Please sign in again.")
+        if session.staff.must_change_pin and not getattr(view, "while_pin_change_due", False):
+            raise ApiError("pin_change_required", "Choose your own PIN before you carry on.")
         return True
 
 

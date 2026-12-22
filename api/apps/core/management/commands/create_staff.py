@@ -1,11 +1,10 @@
 import secrets
 
-from django.contrib.auth import get_user_model
-from django.contrib.auth.models import Group
 from django.core.management.base import BaseCommand, CommandError
 from django.db import transaction
 
-from apps.accounts.models import ROLE_GROUPS, Role, Staff
+from apps.accounts.models import Role, Staff
+from apps.accounts.staff_admin import DEFAULT_PIN, make_staff
 from apps.registry.models import Household
 from apps.registry.normalise import InvalidPhone, normalise_phone, try_normalise_phone
 
@@ -13,7 +12,7 @@ from ._helpers import pick_event
 
 
 class Command(BaseCommand):
-    help = "Create a staff member who signs in on a phone with a staff code and PIN. Prints the PIN once."
+    help = "Create a staff member who signs in with their phone number and PIN. Prints the PIN once."
 
     def add_arguments(self, parser):
         parser.add_argument(
@@ -26,6 +25,11 @@ class Command(BaseCommand):
         )
         parser.add_argument("--pin", default=None, help="4 to 6 digits; generated when left out")
         parser.add_argument(
+            "--default-pin",
+            action="store_true",
+            help="PIN 1234, which they must change at first sign-in (as the Staff screen does)",
+        )
+        parser.add_argument(
             "--own-household", default=None, help="Phone number or church ID of their own house"
         )
         parser.add_argument("--event", default=None)
@@ -37,28 +41,22 @@ class Command(BaseCommand):
             code = normalise_phone(options["phone"])
         except InvalidPhone as error:
             raise CommandError(f"--phone is not a valid mobile number: {error}") from None
-        pin = options["pin"] or f"{secrets.randbelow(10**4):04d}"
+        if options["default_pin"] and options["pin"]:
+            raise CommandError("Use --pin or --default-pin, not both.")
+        pin = DEFAULT_PIN if options["default_pin"] else options["pin"] or f"{secrets.randbelow(10**4):04d}"
         if not pin.isdigit() or not 4 <= len(pin) <= 6:
             raise CommandError("--pin must be 4 to 6 digits.")
         if Staff.objects.filter(event=event, staff_code=code).exists():
             raise CommandError(f"A staff member with phone {code} already exists for this event.")
-        User = get_user_model()
-        user = User.objects.create(
-            username=f"staff-{event.id.hex[:8]}-{code.lstrip('+')}", first_name=options["name"][:150]
+        staff = make_staff(
+            event,
+            code,
+            options["name"],
+            options["role"],
+            options["deacon"],
+            pin,
+            must_change=bool(options["default_pin"]),
         )
-        user.set_unusable_password()  # staff PINs never sign in to Django admin
-        user.save()
-        group, _ = Group.objects.get_or_create(name=ROLE_GROUPS[Role(options["role"])])
-        user.groups.add(group)
-        staff = Staff(
-            user=user,
-            event=event,
-            staff_code=code,
-            display_name=options["name"],
-            role=options["role"],
-            is_named_deacon=options["deacon"],
-        )
-        staff.set_pin(pin)
         if options["own_household"]:
             key = try_normalise_phone(options["own_household"]) or options["own_household"].strip().upper()
             staff.own_household = Household.objects.filter(event=event, key=key).first()
@@ -66,7 +64,11 @@ class Command(BaseCommand):
                 self.stdout.write(
                     self.style.WARNING("Own household not registered yet: set it in Django admin later.")
                 )
-        staff.save()
-        self.stdout.write(
-            self.style.SUCCESS(f"Created {staff}. PIN: {pin} (shown once; hand it over privately)")
-        )
+            else:
+                staff.save(update_fields=["own_household", "updated_at"])
+        if options["default_pin"]:
+            self.stdout.write(self.style.SUCCESS(f"Created {staff}. PIN 1234, must change at first sign-in."))
+        else:
+            self.stdout.write(
+                self.style.SUCCESS(f"Created {staff}. PIN: {pin} (shown once; hand it over privately)")
+            )

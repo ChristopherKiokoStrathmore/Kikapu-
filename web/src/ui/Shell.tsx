@@ -5,6 +5,7 @@ import { db } from '../data/db'
 import { useLive, useMeta, useNow, useStore, useWaitingCount } from '../data/hooks'
 import { dismiss } from '../data/outbox'
 import { authStore, lockNow, signOut } from '../data/session'
+import { PinForm } from '../screens/ChoosePin'
 import { syncStore } from '../data/sync'
 import type { EventInfo, Staff } from '../data/types'
 import { updateStore } from '../data/update'
@@ -60,6 +61,7 @@ export function navFor(staff: Staff, openFlags = 0): NavGroup[] {
       items: [
         { to: '/admin/settings', label: copy.nav.settings, icon: 'sliders' },
         { to: '/admin/stock', label: copy.nav.stock, icon: 'boxes' },
+        { to: '/admin/staff', label: copy.nav.staff, icon: 'users' },
         { to: '/admin/phones', label: copy.nav.phones, icon: 'phone' },
       ],
     },
@@ -234,7 +236,15 @@ function AccountSheet({ event, onClose }: { event: EventInfo | null; onClose: ()
   const { session } = useStore(authStore)
   const waiting = useWaitingCount()
   const [confirming, setConfirming] = useState(false)
+  const [changing, setChanging] = useState(false)
   if (!session) return null
+  if (changing) {
+    return (
+      <Sheet title={copy.pin.changeTitle} onClose={onClose}>
+        <PinForm askCurrent submitLabel={copy.pin.save} onDone={onClose} />
+      </Sheet>
+    )
+  }
   return (
     <Sheet title={copy.nav.accountTitle} onClose={onClose}>
       <div className="row nowrap">
@@ -258,6 +268,10 @@ function AccountSheet({ event, onClose }: { event: EventInfo | null; onClose: ()
         >
           <Icon name="lock" />
           {copy.common.lock}
+        </button>
+        <button type="button" className="btn block" onClick={() => setChanging(true)}>
+          <Icon name="key" />
+          {copy.pin.changeTitle}
         </button>
         {confirming || waiting === 0 ? (
           <button

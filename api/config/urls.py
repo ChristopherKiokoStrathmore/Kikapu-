@@ -41,6 +41,7 @@ api = [
     # sign-in
     path("auth/pin", accounts.PinLoginView.as_view()),
     path("auth/logout", accounts.LogoutView.as_view()),
+    path("auth/pin/change", accounts.ChangePinView.as_view()),
     # offline engine
     path("sync", sync.SyncView.as_view()),
     path("actions", sync.ActionsView.as_view()),
@@ -80,7 +81,10 @@ api = [
     path("devices/<uuid:device_id>/release", accounts.DeviceReleaseView.as_view()),
     path("staff", accounts.StaffListView.as_view()),
     path("staff/<int:staff_id>/unlock", accounts.StaffUnlockView.as_view()),
+    path("staff/<int:staff_id>", accounts.StaffEditView.as_view()),
     path("staff/<int:staff_id>/revoke", accounts.StaffRevokeView.as_view()),
+    path("staff/<int:staff_id>/reactivate", accounts.StaffReactivateView.as_view()),
+    path("staff/<int:staff_id>/reset-pin", accounts.StaffResetPinView.as_view()),
     path("audit", core.AuditLogView.as_view()),
     # exports and reports
     path("exports/fallback.pdf", reports.FallbackPdfView.as_view()),

@@ -31,6 +31,7 @@ def staff_payload(staff: Staff) -> dict[str, Any]:
         "name": staff.display_name,
         "role": staff.role,
         "is_named_deacon": staff.is_named_deacon,
+        "must_change_pin": staff.must_change_pin,
         "own_household_id": str(staff.own_household_id) if staff.own_household_id else None,
     }
 
@@ -210,29 +211,6 @@ def staff_for_action(session: DeviceSession, staff_ref: Any, at) -> Staff:
     if window is None:
         raise ApiError("staff_mismatch", "This action was saved by someone not signed in on this phone.")
     return window.staff
-
-
-@transaction.atomic
-def revoke_staff(ctx: Ctx, staff_id: Any, payload: dict) -> dict[str, Any]:
-    require_role(ctx.staff, ADMIN)
-    reason = require_reason(payload.get("reason"))
-    staff = Staff.objects.select_for_update().filter(event=ctx.people_event, pk=staff_id).first()
-    if staff is None:
-        raise missing(staff_id, "staff member")
-    staff.active = False
-    staff.save(update_fields=["active", "updated_at"])
-    ended = DeviceSession.objects.filter(staff=staff, revoked_at__isnull=True).update(revoked_at=now())
-    audit(
-        ctx.event,
-        "staff.revoke",
-        table="staff",
-        record_id=staff.pk,
-        staff=ctx.staff,
-        device=ctx.device,
-        after={"sessions_ended": ended},
-        reason=reason,
-    )
-    return {"staff": staff_payload(staff), "sessions_ended": ended}
 
 
 @transaction.atomic

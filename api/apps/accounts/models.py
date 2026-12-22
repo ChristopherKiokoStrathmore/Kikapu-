@@ -38,6 +38,8 @@ class Staff(TimeStamped):
         "registry.Household", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"
     )
     pin_hash = models.CharField(max_length=128)
+    # Set for new and reset staff, whose PIN is the default (1234): every call but changing it is refused.
+    must_change_pin = models.BooleanField(default=False)
     failed_tries = models.PositiveSmallIntegerField(default=0)
     locked_until = models.DateTimeField(null=True, blank=True)
     active = models.BooleanField(default=True)

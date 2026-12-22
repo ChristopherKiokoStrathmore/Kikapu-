@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { copy } from '../../copy/en-GB'
 import { age, number } from '../../lib/format'
 import { Icon } from '../../ui/Icon'
-import { Card, EmptyState, Initials, PageHeader, Stat } from '../../ui/Layout'
+import { Card, PageHeader, Stat } from '../../ui/Layout'
 import { Banner, type BannerMessage } from '../../ui/Status'
 import { Loading, ReasonSheet, useGet, useSend } from './common'
 
@@ -19,22 +19,10 @@ interface DeviceRow {
   unhealthy?: boolean
 }
 
-interface StaffRow {
-  id: string
-  code: string
-  name: string
-  role: string
-  is_named_deacon: boolean
-  active: boolean
-  locked: boolean
-  locked_until: string | null
-}
-
 type Pending = { title: string; hint: string; path: string; label: string; success: string }
 
 export function Phones() {
   const devices = useGet<{ devices: DeviceRow[] }>('/devices', 15_000)
-  const staff = useGet<{ staff: StaffRow[] }>('/staff', 30_000)
   const [banner, setBanner] = useState<BannerMessage | null>(null)
   const [pending, setPending] = useState<Pending | null>(null)
   const send = useSend((message) => {
@@ -121,74 +109,6 @@ export function Phones() {
                       {copy.phones.switchOffShort}
                     </button>
                   ) : null}
-                </span>
-              </div>
-            ))}
-          </div>
-        </Card>
-        <Card title={copy.phones.staff} hint={copy.phones.staffHint} flush>
-          <Loading query={staff} height={64} count={3} />
-          {staff.data && staff.data.staff.length === 0 ? (
-            <EmptyState icon="users" title={copy.phones.noStaff} />
-          ) : null}
-          <div className="list">
-            {(staff.data?.staff ?? []).map((person) => (
-              <div key={person.id} className="list-row wrap">
-                <Initials name={person.name} />
-                <span className="main">
-                  <span className="title">{person.name}</span>
-                  <span className="chips mt-s">
-                    <span className="chip">{person.code}</span>
-                    <span className="chip">
-                      {copy.roles[person.role as keyof typeof copy.roles] ?? person.role}
-                    </span>
-                    {person.is_named_deacon ? (
-                      <span className="chip">
-                        <Icon name="shield" />
-                        {copy.phones.deacon}
-                      </span>
-                    ) : null}
-                    {person.locked && person.locked_until ? (
-                      <span className="chip amber">
-                        <Icon name="lock" />
-                        {copy.phones.lockedUntil(person.locked_until)}
-                      </span>
-                    ) : null}
-                  </span>
-                </span>
-                <span className="actions">
-                  {person.locked ? (
-                    <button
-                      type="button"
-                      className="btn small"
-                      onClick={() =>
-                        send.mutate({
-                          path: `/staff/${person.id}/unlock`,
-                          body: {},
-                          success: copy.phones.unlocked,
-                        })
-                      }
-                    >
-                      <Icon name="unlock" />
-                      {copy.phones.unlock}
-                    </button>
-                  ) : null}
-                  <button
-                    type="button"
-                    className="btn small quiet"
-                    onClick={() =>
-                      setPending({
-                        title: copy.phones.revokeTitle(person.name),
-                        hint: copy.phones.revokeHint,
-                        path: `/staff/${person.id}/revoke`,
-                        label: copy.phones.revoke,
-                        success: copy.phones.revoked,
-                      })
-                    }
-                  >
-                    <Icon name="logout" />
-                    {copy.phones.revoke}
-                  </button>
                 </span>
               </div>
             ))}
