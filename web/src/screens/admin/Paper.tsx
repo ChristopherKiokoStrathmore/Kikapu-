@@ -5,6 +5,9 @@ import { db } from '../../data/db'
 import { useLive } from '../../data/hooks'
 import type { StoredHousehold } from '../../data/types'
 import { nameTokens, normaliseName, surname } from '../../lib/normalise'
+import { SearchInput } from '../../ui/Field'
+import { Icon } from '../../ui/Icon'
+import { ActionBar, Card, EmptyState, PageHeader } from '../../ui/Layout'
 import { Banner, type BannerMessage } from '../../ui/Status'
 
 interface TickResult {
@@ -43,6 +46,7 @@ export function Paper() {
     const ticks = [...ticked].map((household_id) => ({ household_id }))
     const { settled } = await actAndWait('paper.catchup', { ticks }, 20_000)
     setBusy(false)
+    window.scrollTo({ top: 0, behavior: 'smooth' })
     if (!settled) {
       setBanner({ kind: 'warn', title: copy.desk.savedOffline })
     } else if (settled.status !== 'done') {
@@ -57,64 +61,64 @@ export function Paper() {
   }
 
   return (
-    <div className="stack">
-      <h1>{copy.paper.title}</h1>
-      <p className="muted">{copy.paper.hint}</p>
-      <Banner message={banner} />
-      {results.length ? (
-        <ul className="people">
-          {results.map((r) => (
-            <li key={r.household_id}>
-              <span>{names.get(r.household_id) ?? r.household_id.slice(0, 8)}</span>
-              <span>
-                {copy.paper.tickStatus[r.status] ?? r.status}
-                {r.error?.message ? `: ${r.error.message}` : ''}
-              </span>
-            </li>
-          ))}
-        </ul>
-      ) : null}
-      <input
-        aria-label={copy.paper.filter}
-        placeholder={copy.paper.filter}
-        value={filter}
-        onChange={(e) => setFilter(e.target.value)}
-      />
-      {sorted.length === 0 ? <p className="muted">{copy.paper.nothing}</p> : null}
-      <div className="stack">
-        {sorted.map((house) => (
-          <label key={house.id} className="check card">
-            <input
-              type="checkbox"
-              checked={ticked.has(house.id)}
-              onChange={(e) => {
-                const next = new Set(ticked)
-                if (e.target.checked) next.add(house.id)
-                else next.delete(house.id)
-                setTicked(next)
-              }}
-            />
-            <span className="grow">
-              <strong>{house.display_name}</strong>{' '}
-              <span className="muted small">
-                {house.key_type === 'church_id' ? house.key : `*****${house.key.slice(-3)}`}
-              </span>
-            </span>
-          </label>
-        ))}
+    <div>
+      <PageHeader title={copy.paper.title} sub={copy.paper.hint} />
+      <div className="stack loose">
+        <Banner message={banner} />
+        {results.length ? (
+          <Card title={copy.paper.resultsTitle}>
+            <ul className="people">
+              {results.map((r) => (
+                <li key={r.household_id}>
+                  <span>{names.get(r.household_id) ?? r.household_id.slice(0, 8)}</span>
+                  <span className="kind">
+                    {copy.paper.tickStatus[r.status] ?? r.status}
+                    {r.error?.message ? `: ${r.error.message}` : ''}
+                  </span>
+                </li>
+              ))}
+            </ul>
+          </Card>
+        ) : null}
+        <SearchInput label={copy.paper.filter} value={filter} onChange={setFilter} />
+        {sorted.length === 0 ? (
+          <EmptyState icon="tick" title={filter ? copy.desk.noMatch : copy.paper.nothing} />
+        ) : (
+          <div className="list">
+            {sorted.map((house) => (
+              <label key={house.id} className="list-row" style={{ cursor: 'pointer' }}>
+                <input
+                  type="checkbox"
+                  checked={ticked.has(house.id)}
+                  onChange={(e) => {
+                    const next = new Set(ticked)
+                    if (e.target.checked) next.add(house.id)
+                    else next.delete(house.id)
+                    setTicked(next)
+                  }}
+                />
+                <span className="main">
+                  <span className="title">{house.display_name}</span>
+                  <span className="meta">
+                    {house.key_type === 'church_id' ? house.key : `*****${house.key.slice(-3)}`}
+                  </span>
+                </span>
+              </label>
+            ))}
+          </div>
+        )}
       </div>
-      <div className="action-bar">
-        <div className="inner">
-          <button
-            type="button"
-            className="btn primary block"
-            disabled={!ticked.size || busy}
-            onClick={() => void send()}
-          >
-            {copy.paper.send(ticked.size)}
-          </button>
-        </div>
-      </div>
+      <ActionBar>
+        <button
+          type="button"
+          className="btn primary block"
+          disabled={!ticked.size || busy}
+          onClick={() => void send()}
+        >
+          <Icon name="send" />
+          {copy.paper.send(ticked.size)}
+        </button>
+      </ActionBar>
     </div>
   )
 }

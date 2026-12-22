@@ -4,6 +4,8 @@ import { useState, type ReactNode } from 'react'
 import { copy } from '../../copy/en-GB'
 import { api, ApiFailure, type RequestOptions } from '../../data/api'
 import { Field } from '../../ui/Field'
+import { Icon, type IconName } from '../../ui/Icon'
+import { Skeleton } from '../../ui/Layout'
 import { Sheet } from '../../ui/Sheet'
 import { Banner, type BannerMessage } from '../../ui/Status'
 
@@ -20,8 +22,17 @@ export function errorMessage(error: unknown): string {
   return copy.errors.generic
 }
 
-export function Loading({ query }: { query: { isLoading: boolean; error: unknown } }) {
-  if (query.isLoading) return <p className="muted">{copy.common.loading}</p>
+/** A placeholder shaped like the content while it loads; the error in a banner if it fails. */
+export function Loading({
+  query,
+  height = 120,
+  count = 1,
+}: {
+  query: { isLoading: boolean; error: unknown }
+  height?: number
+  count?: number
+}) {
+  if (query.isLoading) return <Skeleton height={height} count={count} />
   if (query.error) return <Banner message={{ kind: 'warn', title: errorMessage(query.error) }} />
   return null
 }
@@ -40,26 +51,36 @@ export function useSend(onBanner: (message: BannerMessage) => void) {
   })
 }
 
+/** Every change that matters asks why, and the reason goes in the audit log. */
 export function ReasonSheet({
   title,
   body,
   confirmLabel,
+  confirmIcon = 'tick',
   onConfirm,
   onClose,
 }: {
   title: string
   body?: ReactNode
   confirmLabel?: string
+  confirmIcon?: IconName
   onConfirm: (reason: string) => void
   onClose: () => void
 }) {
   const [reason, setReason] = useState('')
   return (
     <Sheet title={title} onClose={onClose}>
-      {body}
-      <Field label={copy.common.reason} hint={copy.common.reasonHint}>
-        <input value={reason} onChange={(event) => setReason(event.target.value)} maxLength={300} autoFocus />
-      </Field>
+      <div className="stack">
+        {body}
+        <Field label={copy.common.reason} hint={copy.common.reasonHint}>
+          <input
+            value={reason}
+            onChange={(event) => setReason(event.target.value)}
+            maxLength={300}
+            autoFocus
+          />
+        </Field>
+      </div>
       <div className="actions">
         <button
           type="button"
@@ -67,6 +88,7 @@ export function ReasonSheet({
           disabled={!reason.trim()}
           onClick={() => onConfirm(reason.trim())}
         >
+          <Icon name={confirmIcon} />
           {confirmLabel ?? copy.common.confirm}
         </button>
         <button type="button" className="btn quiet block" onClick={onClose}>
@@ -77,11 +99,34 @@ export function ReasonSheet({
   )
 }
 
-export function Tile({ label, value }: { label: string; value: ReactNode }) {
+/** A yes-or-no check before a step that is hard to undo. */
+export function ConfirmSheet({
+  title,
+  body,
+  confirmLabel,
+  confirmIcon = 'tick',
+  onConfirm,
+  onClose,
+}: {
+  title: string
+  body: ReactNode
+  confirmLabel: string
+  confirmIcon?: IconName
+  onConfirm: () => void
+  onClose: () => void
+}) {
   return (
-    <div className="tile">
-      <div className="label">{label}</div>
-      <div className="value">{value}</div>
-    </div>
+    <Sheet title={title} onClose={onClose}>
+      <div className="stack">{body}</div>
+      <div className="actions">
+        <button type="button" className="btn primary block" onClick={onConfirm}>
+          <Icon name={confirmIcon} />
+          {confirmLabel}
+        </button>
+        <button type="button" className="btn quiet block" onClick={onClose}>
+          {copy.common.cancel}
+        </button>
+      </div>
+    </Sheet>
   )
 }

@@ -1,10 +1,13 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { copy } from '../../copy/en-GB'
+import { useMeta, useNow } from '../../data/hooks'
+import type { EventInfo } from '../../data/types'
 import { age, number } from '../../lib/format'
 import { Icon } from '../../ui/Icon'
+import { Card, EmptyState, Meter, PageHeader, SplitBar, Stat } from '../../ui/Layout'
 import { Banner } from '../../ui/Status'
-import { Loading, Tile, useGet } from './common'
+import { Loading, useGet } from './common'
 
 interface Position {
   item_id: number
@@ -49,134 +52,227 @@ interface DeviceRow {
 export function Board() {
   const query = useGet<BoardResponse>('/board', 5_000)
   const devices = useGet<{ devices: DeviceRow[] }>('/devices', 10_000)
+  const event = useMeta<EventInfo | null>('event', null)
+  const now = useNow(5_000)
   const board = query.data?.board
+  const updated = query.dataUpdatedAt ? now - query.dataUpdatedAt : null
   return (
-    <div className="stack">
-      <h1>{copy.admin.board}</h1>
-      <Loading query={query} />
+    <div>
+      <PageHeader
+        title={copy.admin.board}
+        sub={
+          <>
+            {event ? `${event.name}. ${copy.settings.status[event.status] ?? event.status}. ` : ''}
+            {updated !== null ? copy.common.updated(updated) : ''}
+          </>
+        }
+      />
+      <Loading query={query} height={180} count={2} />
       {board ? (
-        <div className="grid-board">
-          <div className="stack">
-            <h2>{copy.admin.households}</h2>
-            <div className="grid3">
-              <Tile label={copy.admin.registered} value={number(board.households.registered)} />
-              <Tile label={copy.admin.collected} value={number(board.households.collected)} />
-              <Tile label={copy.admin.ready} value={number(board.households.green)} />
-              <Tile label={copy.admin.orange} value={number(board.households.orange)} />
-              <Tile label={copy.admin.large} value={number(board.households.large)} />
-              <Tile label={copy.admin.openFlags} value={number(board.open_flags)} />
-            </div>
-            {board.open_conflicts > 0 ? (
-              <Link to="/admin/conflicts" className="btn block">
-                <Icon name="warning" />
-                {copy.admin.openConflicts}: {number(board.open_conflicts)}
+        <div className="stack loose">
+          {board.open_conflicts > 0 ? (
+            <div className="banner warn" role="alert">
+              <span className="ico" aria-hidden="true">
+                <Icon name="alert" />
+              </span>
+              <div className="grow">
+                <p>{copy.admin.conflictsWaiting(board.open_conflicts)}</p>
+                <p className="sub">{copy.admin.offlineConflict}</p>
+              </div>
+              <Link to="/admin/conflicts" className="btn small">
+                {copy.admin.settleNow}
               </Link>
-            ) : null}
-            <h2>{copy.gate.title}</h2>
-            <p className="big-number">{copy.admin.packsVsPen(board.packs_left, board.people_in_pen)}</p>
-            {board.gate === 'warn' ? (
-              <Banner message={{ kind: 'warn', title: copy.gate.warn(board.margin) }} />
-            ) : null}
-            {board.gate === 'closed' ? (
-              <Banner
-                message={{
-                  kind: 'info',
-                  title: copy.gate.closed,
-                  body: copy.gate.servingUpTo(board.serving_up_to),
-                }}
-              />
-            ) : null}
-            {!board.stock_known ? (
-              <Banner message={{ kind: 'neutral', title: copy.gate.stockUnknown }} />
-            ) : null}
-          </div>
-          <div className="stack">
-            <h2>{copy.admin.stock}</h2>
-            <div className="table-wrap">
-              <table className="data">
-                <thead>
-                  <tr>
-                    <th>{copy.admin.item}</th>
-                    <th className="num">{copy.admin.delivered}</th>
-                    <th className="num">{copy.admin.expected}</th>
-                    <th className="num">{copy.admin.left}</th>
-                    <th className="num">{copy.admin.gap}</th>
-                    <th className="num">{copy.admin.forGuests}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {board.positions.map((row) => (
-                    <tr key={row.item_id}>
-                      <td>{row.name}</td>
-                      <td className="num">{number(row.delivered)}</td>
-                      <td className="num">{number(row.expected_left)}</td>
-                      <td className="num">{number(row.left_now)}</td>
-                      <td className="num">
-                        {row.gap ? (
-                          <strong>
-                            {number(row.gap)} {copy.admin.gapSince(row.gap_since)}
-                          </strong>
-                        ) : (
-                          '0'
-                        )}
-                      </td>
-                      <td className="num">{number(row.available_for_guests)}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
             </div>
-            <InkCalculator initial={board.ink} />
+          ) : null}
+          <div className="board-grid">
+            <div className="stack loose">
+              <Households board={board} />
+              <StockCard positions={board.positions} />
+            </div>
+            <div className="stack loose">
+              <GateCard board={board} />
+              <PhonesCard devices={devices.data?.devices ?? []} loading={devices.isLoading} />
+              <InkCalculator initial={board.ink} />
+            </div>
           </div>
         </div>
       ) : null}
-      <section className="section stack">
-        <h2>{copy.admin.phones}</h2>
-        <Loading query={devices} />
-        <div className="table-wrap">
-          <table className="data">
-            <thead>
-              <tr>
-                <th>{copy.login.deviceLabel}</th>
-                <th>{copy.audit.who}</th>
-                <th>{copy.admin.lastSync}</th>
-                <th className="num">{copy.admin.waiting}</th>
-                <th />
-              </tr>
-            </thead>
-            <tbody>
-              {(devices.data?.devices ?? [])
-                .filter((d) => d.claimed && !d.revoked)
-                .map((device) => (
-                  <tr key={device.id}>
-                    <td>{device.label}</td>
-                    <td>{device.staff ?? '-'}</td>
-                    <td>
-                      {device.sync_age_seconds === null
-                        ? copy.admin.never
-                        : age(device.sync_age_seconds * 1000)}
-                    </td>
-                    <td className="num">{number(device.outbox_pending)}</td>
-                    <td>
-                      {device.unhealthy ? (
-                        <span
-                          className="tag"
-                          style={{ background: 'var(--amber-bg)', color: 'var(--amber-ink)' }}
-                        >
-                          <Icon name="warning" />
-                          {copy.admin.phoneUnhealthy}
-                        </span>
-                      ) : (
-                        <span className="muted small">{copy.admin.phoneHealthy}</span>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-            </tbody>
-          </table>
-        </div>
-      </section>
     </div>
+  )
+}
+
+function Households({ board }: { board: BoardResponse['board'] }) {
+  const h = board.households
+  return (
+    <Card title={copy.admin.households}>
+      <div className="hero-figure">
+        {number(h.collected)}
+        <span className="of">{copy.admin.collectedOf(h.registered)}</span>
+      </div>
+      <div className="mt">
+        <SplitBar
+          label={copy.admin.splitLabel}
+          parts={[
+            { status: 'red', label: copy.status.red, value: h.collected },
+            { status: 'orange', label: copy.status.orange, value: h.orange },
+            { status: 'green', label: copy.status.green, value: h.green },
+          ]}
+        />
+      </div>
+      <div className="stats mt">
+        <Stat label={copy.admin.large} icon="handout" value={number(h.large)} />
+        <Link to="/review" className="stat-link">
+          <Stat
+            label={copy.admin.openFlags}
+            icon="shield"
+            value={number(board.open_flags)}
+            note={board.open_flags ? copy.admin.toReview : undefined}
+          />
+        </Link>
+      </div>
+    </Card>
+  )
+}
+
+function GateCard({ board }: { board: BoardResponse['board'] }) {
+  const warn = board.gate === 'warn'
+  return (
+    <Card title={copy.gate.title}>
+      <div className="stats">
+        <Stat
+          label={copy.gate.packsLeft}
+          icon="handout"
+          value={board.stock_known ? number(board.packs_left) : '-'}
+        />
+        <Stat label={copy.gate.inPen} icon="users" value={number(board.people_in_pen)} />
+      </div>
+      {board.stock_known && board.packs_left > 0 ? (
+        <div className="mt">
+          <Meter
+            value={board.people_in_pen}
+            max={board.packs_left}
+            warn={warn}
+            label={copy.gate.meterLabel(board.people_in_pen, board.packs_left)}
+          />
+          <p className="muted small mt-s">{copy.gate.meterLabel(board.people_in_pen, board.packs_left)}</p>
+        </div>
+      ) : null}
+      <div className="stack mt">
+        {warn ? <Banner message={{ kind: 'warn', title: copy.gate.warn(board.margin) }} /> : null}
+        {board.gate === 'closed' ? (
+          <Banner
+            message={{
+              kind: 'info',
+              title: copy.gate.closed,
+              body: copy.gate.servingUpTo(board.serving_up_to),
+            }}
+          />
+        ) : null}
+        {!board.stock_known ? <Banner message={{ kind: 'neutral', title: copy.gate.stockUnknown }} /> : null}
+      </div>
+    </Card>
+  )
+}
+
+function StockCard({ positions }: { positions: Position[] }) {
+  return (
+    <Card
+      title={copy.admin.stock}
+      actions={
+        <Link to="/admin/stock" className="btn small quiet">
+          {copy.admin.manageStock}
+          <Icon name="chevron" />
+        </Link>
+      }
+    >
+      {positions.length === 0 ? (
+        <p className="muted">{copy.settings.noStockYet}</p>
+      ) : (
+        <ul className="meters">
+          {positions.map((row) => (
+            <li key={row.item_id}>
+              <div className="top">
+                <span className="name">{row.name}</span>
+                <span className="fig">
+                  {number(row.left_now)}{' '}
+                  <span className="muted">{copy.admin.ofDelivered(row.delivered)}</span>
+                </span>
+              </div>
+              <Meter
+                value={row.left_now}
+                max={row.delivered}
+                label={copy.admin.leftOf(row.name, row.left_now, row.delivered)}
+              />
+              <div className="below">
+                <span>{copy.admin.expectedLeft(row.expected_left)}</span>
+                <span>{copy.admin.forGuestsN(row.available_for_guests)}</span>
+                {row.gap ? (
+                  <span className="chip amber">
+                    <Icon name="warning" />
+                    {copy.admin.gapChip(row.gap, row.gap_since)}
+                  </span>
+                ) : null}
+              </div>
+            </li>
+          ))}
+        </ul>
+      )}
+    </Card>
+  )
+}
+
+function PhonesCard({ devices, loading }: { devices: DeviceRow[]; loading: boolean }) {
+  const live = devices.filter((d) => d.claimed && !d.revoked)
+  const unhealthy = live.filter((d) => d.unhealthy).length
+  return (
+    <Card
+      title={copy.admin.phones}
+      hint={live.length ? copy.admin.phonesSummary(live.length, unhealthy) : undefined}
+      actions={
+        <Link to="/admin/phones" className="btn small quiet">
+          {copy.admin.managePhones}
+          <Icon name="chevron" />
+        </Link>
+      }
+      flush
+    >
+      {loading ? null : live.length === 0 ? (
+        <EmptyState icon="phone" title={copy.admin.noPhones} />
+      ) : (
+        <div className="list">
+          {live.map((device) => (
+            <div key={device.id} className="list-row compact">
+              <span className="dot-ico neutral" aria-hidden="true">
+                <Icon name="phone" />
+              </span>
+              <span className="main">
+                <span className="title" style={{ fontSize: 17 }}>
+                  {device.label}
+                </span>
+                <span className="meta">
+                  {device.staff ?? '-'} ·{' '}
+                  {device.sync_age_seconds === null
+                    ? copy.admin.never
+                    : copy.admin.syncedAgo(age(device.sync_age_seconds * 1000))}
+                  {device.outbox_pending ? ` · ${copy.sync.waiting(device.outbox_pending)}` : ''}
+                </span>
+              </span>
+              {device.unhealthy ? (
+                <span className="chip amber">
+                  <Icon name="warning" />
+                  {copy.admin.phoneUnhealthy}
+                </span>
+              ) : (
+                <span className="chip">
+                  <Icon name="tick" />
+                  {copy.admin.phoneHealthy}
+                </span>
+              )}
+            </div>
+          ))}
+        </div>
+      )}
+    </Card>
   )
 }
 
@@ -190,38 +286,47 @@ function InkCalculator({ initial }: { initial: BoardResponse['board']['ink'] }) 
   const d = Number(desks) || 0
   const vials = p <= 0 ? d : Math.ceil(p / f) * 2 + d
   return (
-    <div className="panel stack">
-      <h3>{copy.admin.ink}</h3>
-      <div className="grid3">
+    <Card title={copy.admin.ink} hint={copy.admin.inkFormula}>
+      <div className="row nowrap" style={{ alignItems: 'flex-end', gap: 16 }}>
+        <div className="grow">
+          <div className="eyebrow">{copy.admin.inkVials}</div>
+          <div className="hero-figure" style={{ fontSize: 44 }}>
+            {number(vials)}
+          </div>
+        </div>
+        <span className="dot-ico neutral ico-lg" aria-hidden="true">
+          <Icon name="ink" />
+        </span>
+      </div>
+      <div className="ink-inputs">
         <label className="field">
-          <span>{copy.admin.inkPeople}</span>
+          <span className="label small">{copy.admin.inkPeople}</span>
           <input
+            className="num"
             inputMode="numeric"
             value={people}
             onChange={(e) => setPeople(e.target.value.replace(/\D/g, ''))}
           />
         </label>
         <label className="field">
-          <span>{copy.admin.inkFingers}</span>
+          <span className="label small">{copy.admin.inkFingers}</span>
           <input
+            className="num"
             inputMode="numeric"
             value={fingers}
             onChange={(e) => setFingers(e.target.value.replace(/\D/g, ''))}
           />
         </label>
         <label className="field">
-          <span>{copy.admin.inkDesks}</span>
+          <span className="label small">{copy.admin.inkDesks}</span>
           <input
+            className="num"
             inputMode="numeric"
             value={desks}
             onChange={(e) => setDesks(e.target.value.replace(/\D/g, ''))}
           />
         </label>
       </div>
-      <p>
-        {copy.admin.inkVials}: <span className="big-number">{number(vials)}</span>
-      </p>
-      <p className="muted small">{copy.admin.inkFormula}</p>
-    </div>
+    </Card>
   )
 }

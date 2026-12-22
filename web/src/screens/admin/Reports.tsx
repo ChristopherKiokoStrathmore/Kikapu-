@@ -1,10 +1,11 @@
 import { useState } from 'react'
 import { copy } from '../../copy/en-GB'
 import { download } from '../../data/api'
-import { number } from '../../lib/format'
+import { number, plural } from '../../lib/format'
 import { Icon } from '../../ui/Icon'
+import { Card, PageHeader, Stat } from '../../ui/Layout'
 import { Banner, type BannerMessage } from '../../ui/Status'
-import { errorMessage, Loading, Tile, useGet } from './common'
+import { errorMessage, Loading, useGet } from './common'
 
 interface Summary {
   event: { name: string; date: string }
@@ -39,129 +40,245 @@ interface Summary {
 }
 
 const DOWNLOADS = [
-  { path: '/reports/donor.xlsx', name: 'kikapu-donor.xlsx', label: copy.reports.donor },
-  { path: '/reports/summary.pdf', name: 'kikapu-summary.pdf', label: copy.reports.summaryPdf },
-  { path: '/reports/internal.xlsx', name: 'kikapu-internal.xlsx', label: copy.reports.internal },
-  { path: '/exports/fallback.pdf', name: 'kikapu-fallback.pdf', label: copy.reports.fallback },
+  {
+    path: '/reports/donor.xlsx',
+    name: 'kikapu-donor.xlsx',
+    label: copy.reports.donor,
+    hint: copy.reports.donorHint,
+  },
+  {
+    path: '/reports/summary.pdf',
+    name: 'kikapu-summary.pdf',
+    label: copy.reports.summaryPdf,
+    hint: copy.reports.summaryHint,
+  },
+  {
+    path: '/reports/internal.xlsx',
+    name: 'kikapu-internal.xlsx',
+    label: copy.reports.internal,
+    hint: copy.reports.internalHint,
+  },
+  {
+    path: '/exports/fallback.pdf',
+    name: 'kikapu-fallback.pdf',
+    label: copy.reports.fallback,
+    hint: copy.reports.fallbackHint,
+  },
 ]
 
 export default function Reports() {
   const query = useGet<Summary>('/reports/summary', 60_000)
   const [banner, setBanner] = useState<BannerMessage | null>(null)
+  const [fetching, setFetching] = useState<string | null>(null)
   const data = query.data
   const fetchFile = async (path: string, name: string) => {
+    setFetching(path)
     try {
       await download(path, name)
     } catch (error) {
       setBanner({ kind: 'warn', title: errorMessage(error) })
+    } finally {
+      setFetching(null)
     }
   }
   return (
-    <div className="stack">
-      <h1>{copy.reports.title}</h1>
-      <Banner message={banner} />
-      <section className="stack">
-        <h2>{copy.reports.downloads}</h2>
-        {DOWNLOADS.map((file) => (
-          <button
-            key={file.path}
-            type="button"
-            className="btn block"
-            onClick={() => void fetchFile(file.path, file.name)}
-          >
-            <Icon name="download" />
-            {file.label}
-          </button>
-        ))}
-      </section>
-      <Loading query={query} />
-      {data ? (
-        <>
-          <section className="stack">
-            <h2>{copy.reports.headline}</h2>
-            <div className="grid3">
-              <Tile
-                label={copy.reports.servedOf(
+    <div>
+      <PageHeader
+        title={copy.reports.title}
+        sub={data ? `${data.event.name}, ${data.event.date}` : undefined}
+      />
+      <div className="stack loose">
+        <Banner message={banner} />
+        <Card title={copy.reports.downloads} hint={copy.reports.downloadsHint}>
+          <div className="downloads">
+            {DOWNLOADS.map((file) => (
+              <button
+                key={file.path}
+                type="button"
+                className="control"
+                disabled={fetching === file.path}
+                onClick={() => void fetchFile(file.path, file.name)}
+              >
+                <span className="ico" aria-hidden="true">
+                  <Icon name={fetching === file.path ? 'sync' : 'download'} />
+                </span>
+                <span>
+                  <strong>{file.label}</strong>
+                  <small>{file.hint}</small>
+                </span>
+              </button>
+            ))}
+          </div>
+        </Card>
+        <Loading query={query} height={140} count={2} />
+        {data ? (
+          <>
+            <div className="stats four">
+              <Stat
+                big
+                label={copy.reports.served}
+                icon="users"
+                value={number(data.headline.households_served)}
+                note={copy.reports.servedOf(
                   data.headline.households_served,
                   data.headline.households_registered,
                 )}
-                value={number(data.headline.households_served)}
               />
-              <Tile
-                label={copy.reports.baskets(data.headline.baskets_standard, data.headline.baskets_large)}
+              <Stat
+                label={copy.reports.basketsTitle}
+                icon="handout"
                 value={number(data.headline.baskets_standard + data.headline.baskets_large)}
+                note={copy.reports.baskets(data.headline.baskets_standard, data.headline.baskets_large)}
               />
-              <Tile
-                label={copy.reports.guestPacks(data.headline.guest_packs)}
+              <Stat
+                label={copy.reports.guestPacksTitle}
+                icon="ticket"
                 value={number(data.headline.guest_packs)}
               />
-              <Tile
-                label={copy.reports.peopleReached(data.headline.people_reached)}
+              <Stat
+                label={copy.reports.peopleTitle}
+                icon="users"
                 value={number(data.headline.people_reached)}
               />
             </div>
-          </section>
-          {data.insights.length ? (
-            <section className="panel stack">
-              <h2>{copy.reports.insights}</h2>
-              <ul>
-                {data.insights.map((line) => (
-                  <li key={line}>{line}</li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
-          <section className="stack">
-            <h2>{copy.admin.stock}</h2>
-            <div className="table-wrap">
-              <table className="data">
-                <thead>
-                  <tr>
-                    <th>{copy.admin.item}</th>
-                    <th className="num">{copy.admin.delivered}</th>
-                    <th className="num">{copy.admin.collected}</th>
-                    <th className="num">{copy.stock.guest}</th>
-                    <th className="num">{copy.admin.left}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {data.stock.map((row) => (
-                    <tr key={row.name}>
-                      <td>{row.name}</td>
-                      <td className="num">{number(row.delivered)}</td>
-                      <td className="num">{number(row.used_members)}</td>
-                      <td className="num">{number(row.used_guests)}</td>
-                      <td className="num">{number(row.left)}</td>
-                    </tr>
+            {data.insights.length ? (
+              <Card title={copy.reports.insights}>
+                <ul className="stack tight" style={{ paddingLeft: 0, listStyle: 'none' }}>
+                  {data.insights.map((line) => (
+                    <li key={line} className="row nowrap" style={{ alignItems: 'flex-start' }}>
+                      <span className="dot-ico neutral" aria-hidden="true" style={{ marginTop: 2 }}>
+                        <Icon name="sparkle" />
+                      </span>
+                      <span>{line}</span>
+                    </li>
                   ))}
-                </tbody>
-              </table>
-            </div>
-          </section>
-          <section className="stack">
-            <h2>{copy.reports.activity}</h2>
-            <p>{copy.reports.busiest(data.activity.busiest_hour, data.activity.busiest_share)}</p>
-            <p>{copy.reports.perBasket(data.activity.average_seconds_per_basket)}</p>
-            <table className="data">
-              <tbody>
-                {data.activity.per_hour.map((row) => (
-                  <tr key={row.hour}>
-                    <td>{row.label}</td>
-                    <td className="num">{number(row.baskets)}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </section>
-          <section className="stack">
-            <h2>{copy.reports.guests}</h2>
-            <p>{copy.reports.slips(data.guests.slips_issued, data.guests.served)}</p>
-            <p>{copy.reports.closedAt(data.guests.closed_at_slip)}</p>
-            <p>{copy.reports.ink(data.ink.calculated, data.ink.used)}</p>
-            <p>{copy.reports.texts(data.texts.consented, data.texts.sent)}</p>
-          </section>
-        </>
-      ) : null}
+                </ul>
+              </Card>
+            ) : null}
+            <PerHour activity={data.activity} />
+            <Card title={copy.admin.stock} flush>
+              <div className="table-wrap">
+                <table className="data">
+                  <thead>
+                    <tr>
+                      <th>{copy.admin.item}</th>
+                      <th className="num">{copy.admin.delivered}</th>
+                      <th className="num">{copy.reports.toMembers}</th>
+                      <th className="num">{copy.reports.toGuests}</th>
+                      <th className="num">{copy.admin.left}</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {data.stock.map((row) => (
+                      <tr key={row.name}>
+                        <td>{row.name}</td>
+                        <td className="num">{number(row.delivered)}</td>
+                        <td className="num">{number(row.used_members)}</td>
+                        <td className="num">{number(row.used_guests)}</td>
+                        <td className="num">{number(row.left)}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </Card>
+            <Card title={copy.reports.factsTitle}>
+              <ul className="people">
+                <li>
+                  <span>{copy.reports.guests}</span>
+                  <span className="strong">
+                    {copy.reports.slips(data.guests.slips_issued, data.guests.served)}
+                  </span>
+                </li>
+                <li>
+                  <span>{copy.gate.title}</span>
+                  <span className="strong">{copy.reports.closedAt(data.guests.closed_at_slip)}</span>
+                </li>
+                <li>
+                  <span>{copy.settings.inkTitle}</span>
+                  <span className="strong">{copy.reports.ink(data.ink.calculated, data.ink.used)}</span>
+                </li>
+                <li>
+                  <span>{copy.texts.title}</span>
+                  <span className="strong">{copy.reports.texts(data.texts.consented, data.texts.sent)}</span>
+                </li>
+              </ul>
+            </Card>
+          </>
+        ) : null}
+      </div>
     </div>
+  )
+}
+
+/** Baskets per hour: one series, so one colour and no legend; the busiest hour is labelled; a table view twin. */
+function PerHour({ activity }: { activity: Summary['activity'] }) {
+  const [table, setTable] = useState(false)
+  const rows = activity.per_hour
+  const max = Math.max(1, ...rows.map((row) => row.baskets))
+  const busiest = rows.reduce<(typeof rows)[number] | null>(
+    (best, row) => (row.baskets > (best?.baskets ?? 0) ? row : best),
+    null,
+  )
+  return (
+    <Card
+      title={copy.reports.perHourTitle}
+      hint={`${copy.reports.busiest(activity.busiest_hour, activity.busiest_share)}. ${copy.reports.perBasket(activity.average_seconds_per_basket)}.`}
+      actions={
+        rows.length ? (
+          <button type="button" className="btn small quiet" onClick={() => setTable(!table)}>
+            <Icon name={table ? 'chart' : 'menu'} />
+            {table ? copy.common.hideTable : copy.common.showTable}
+          </button>
+        ) : undefined
+      }
+    >
+      {rows.length === 0 ? (
+        <p className="muted">{copy.reports.busiest(null, null)}</p>
+      ) : table ? (
+        <div className="table-wrap">
+          <table className="data">
+            <thead>
+              <tr>
+                <th>{copy.reports.hour}</th>
+                <th className="num">{copy.reports.basketsTitle}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {rows.map((row) => (
+                <tr key={row.hour}>
+                  <td>{row.label}</td>
+                  <td className="num">{number(row.baskets)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : (
+        <>
+          <div className="columns" role="img" aria-label={copy.reports.chartLabel}>
+            {rows.map((row) => {
+              const label = `${row.label}: ${plural(row.baskets, 'basket', 'baskets')}`
+              return (
+                <div key={row.hour} className="col" tabIndex={0} aria-label={label}>
+                  <span className="tip">{label}</span>
+                  {busiest && row.hour === busiest.hour ? (
+                    <span className="cap" style={{ bottom: `${(row.baskets / max) * 100}%` }}>
+                      {number(row.baskets)}
+                    </span>
+                  ) : null}
+                  <span className="bar" style={{ height: `${(row.baskets / max) * 100}%` }} />
+                </div>
+              )
+            })}
+          </div>
+          <div className="axis" aria-hidden="true">
+            {rows.map((row) => (
+              <span key={row.hour}>{row.label}</span>
+            ))}
+          </div>
+        </>
+      )}
+    </Card>
   )
 }

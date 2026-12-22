@@ -7,7 +7,9 @@ import { authStore } from '../data/session'
 import type { EventInfo, FlagType, Resolution, StoredFlag, StoredHousehold } from '../data/types'
 import { buzz } from '../lib/device'
 import { Field } from '../ui/Field'
-import { HouseCard } from '../ui/HouseCard'
+import { HouseSummary } from '../ui/HouseCard'
+import { Icon } from '../ui/Icon'
+import { EmptyState, Initials, PageHeader } from '../ui/Layout'
 import { Sheet } from '../ui/Sheet'
 import { Banner, type BannerMessage } from '../ui/Status'
 
@@ -97,24 +99,41 @@ export function ReviewScreen() {
   const own = session.staff.own_household_id
 
   return (
-    <div className="stack">
-      <h1>{copy.review.title}</h1>
+    <div className="stack loose">
+      <PageHeader
+        title={copy.review.title}
+        sub={flags.length ? copy.review.waiting(flags.length) : undefined}
+      />
       <Banner message={banner} />
-      {grouped.length === 0 ? <p className="muted">{copy.review.empty}</p> : null}
+      {grouped.length === 0 ? <EmptyState icon="shield" title={copy.review.empty} /> : null}
       {grouped.map(([type, list]) => (
         <section key={type} className="stack">
-          <h2>
-            {copy.review.groups[type]} ({list.length})
-          </h2>
+          <div className="row">
+            <h2 className="grow">{copy.review.groups[type]}</h2>
+            <span className="badge">{list.length}</span>
+          </div>
           {list.map((flag) => {
             const house = flag.household_id ? houses.get(flag.household_id) : undefined
             const isOwn = Boolean(own && house && (house.id === own || house.merged_into === own))
             return (
               <div key={flag.id} className="card stack">
-                {house ? <HouseCard house={house} /> : null}
-                {flag.person_name && !house ? <div className="card-title">{flag.person_name}</div> : null}
-                <p>{copy.card.flags[flag.type]}</p>
-                <FlagDetails flag={flag} cutoff={event?.settings.large_cutoff ?? 6} />
+                {house ? (
+                  <HouseSummary house={house} />
+                ) : flag.person_name ? (
+                  <div className="row nowrap">
+                    <Initials name={flag.person_name} />
+                    <strong className="grow">{flag.person_name}</strong>
+                  </div>
+                ) : null}
+                <div className="row nowrap" style={{ alignItems: 'flex-start' }}>
+                  <span className="dot-ico neutral" aria-hidden="true" style={{ marginTop: 2 }}>
+                    <Icon name="info" />
+                  </span>
+                  <div className="grow">
+                    <p className="strong">{copy.card.flags[flag.type]}</p>
+                    <FlagDetails flag={flag} cutoff={event?.settings.large_cutoff ?? 6} />
+                  </div>
+                </div>
                 {isOwn ? (
                   <Banner message={{ kind: 'orange', title: copy.review.ownFamily }} />
                 ) : (
@@ -146,6 +165,7 @@ export function ReviewScreen() {
           onDone={(message) => {
             setDeciding(null)
             setBanner(message)
+            window.scrollTo({ top: 0 })
           }}
         />
       ) : null}
@@ -203,12 +223,14 @@ function DecideSheet({
       onDone({ kind: 'warn', title: settled.error?.message ?? copy.errors.generic })
     } else {
       buzz('ok')
-      onDone({ kind: 'neutral', title: settled ? copy.review.done : copy.desk.savedOffline })
+      onDone({ kind: 'done', title: settled ? copy.review.done : copy.desk.savedOffline })
     }
   }
+  const house = flag.household_id ? houses.get(flag.household_id) : undefined
   return (
     <Sheet title={choice.label} onClose={onClose}>
       <div className="stack">
+        {house ? <HouseSummary house={house} /> : null}
         {choice.merge ? (
           <Field label={copy.review.mergeInto}>
             <select value={target} onChange={(event) => setTarget(event.target.value)}>
@@ -228,7 +250,12 @@ function DecideSheet({
             autoFocus
           />
         </Field>
-        {error ? <p className="error-text">{error}</p> : null}
+        {error ? (
+          <p className="error-text" role="alert">
+            <Icon name="warning" />
+            {error}
+          </p>
+        ) : null}
       </div>
       <div className="actions">
         <button
@@ -237,6 +264,7 @@ function DecideSheet({
           onClick={() => void submit()}
           disabled={busy || (choice.merge === true && !target)}
         >
+          <Icon name="tick" />
           {copy.common.confirm}
         </button>
         <button type="button" className="btn quiet block" onClick={onClose}>

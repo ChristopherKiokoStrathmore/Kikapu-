@@ -2,7 +2,7 @@
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
 import { lazy, Suspense } from 'react'
 import { Route, Routes } from 'react-router'
-import { copy } from '../../copy/en-GB'
+import { Skeleton } from '../../ui/Layout'
 import { Shell } from '../../ui/Shell'
 import { Audit } from './Audit'
 import { Board } from './Board'
@@ -25,7 +25,7 @@ export default function AdminRoutes() {
   return (
     <QueryClientProvider client={client}>
       <Shell wide>
-        <Suspense fallback={<p className="muted">{copy.common.loading}</p>}>
+        <Suspense fallback={<Skeleton height={160} count={2} />}>
           <Routes>
             <Route index element={<Board />} />
             <Route path="settings" element={<Settings />} />

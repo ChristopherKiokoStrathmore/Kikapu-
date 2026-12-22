@@ -4,7 +4,7 @@ import { Icon, type IconName } from './Icon'
 
 export type Tone = HouseStatus | 'purple'
 
-const ICONS: Record<Tone, IconName> = {
+export const STATUS_ICONS: Record<Tone, IconName> = {
   grey: 'circle',
   green: 'tick',
   red: 'cross',
@@ -16,8 +16,27 @@ const ICONS: Record<Tone, IconName> = {
 export function StatusTag({ status, large = false }: { status: Tone; large?: boolean }) {
   return (
     <span className={`tag s-${status}${large ? ' lg' : ''}`}>
-      <Icon name={ICONS[status]} />
+      <Icon name={STATUS_ICONS[status]} />
       {copy.status[status]}
+    </span>
+  )
+}
+
+/** The full-width band across the top of a household card: readable from across the lorry. */
+export function StatusBand({ status }: { status: Tone }) {
+  return (
+    <div className={`status-band s-${status}`}>
+      <Icon name={STATUS_ICONS[status]} />
+      <span>{copy.status[status]}</span>
+    </div>
+  )
+}
+
+/** A small status icon in its colour, always beside the status word (legends and figure labels). */
+export function StatusDot({ status }: { status: Tone }) {
+  return (
+    <span className={`dot-ico s-${status}`} aria-hidden="true">
+      <Icon name={STATUS_ICONS[status]} />
     </span>
   )
 }
@@ -26,7 +45,7 @@ export function StatusTag({ status, large = false }: { status: Tone; large?: boo
 export type BannerKind = Tone | 'info' | 'warn' | 'neutral' | 'done'
 
 const BANNER_ICONS: Record<BannerKind, IconName> = {
-  ...ICONS,
+  ...STATUS_ICONS,
   info: 'info',
   warn: 'warning',
   neutral: 'info',
@@ -36,7 +55,7 @@ const BANNER_ICONS: Record<BannerKind, IconName> = {
 export interface BannerMessage {
   kind: BannerKind
   title: string
-  body?: string
+  body?: string | undefined
 }
 
 /** Full-width banners, not small toasts (brief 11). */
@@ -53,8 +72,10 @@ export function Banner({ message }: { message: BannerMessage | null }) {
       className={`banner ${tone}`}
       role={message.kind === 'red' || message.kind === 'warn' ? 'alert' : 'status'}
     >
-      <Icon name={BANNER_ICONS[message.kind]} />
-      <div>
+      <span className="ico" aria-hidden="true">
+        <Icon name={BANNER_ICONS[message.kind]} />
+      </span>
+      <div className="grow">
         <p>{message.title}</p>
         {message.body ? <p className="sub">{message.body}</p> : null}
       </div>

@@ -9,12 +9,15 @@ import type { Deacon, EventInfo, OutboxItem, StockItem, StoredHousehold, Surname
 import { STALE_MS } from '../lib/config'
 import { buzz, holdWakeLock } from '../lib/device'
 import { uuid7 } from '../lib/uuid7'
-import { Field, Segmented } from '../ui/Field'
-import { HouseCard, Recipe } from '../ui/HouseCard'
+import { Field, SearchInput, Segmented } from '../ui/Field'
+import { HouseCard, HouseRow, HouseSummary, Recipe } from '../ui/HouseCard'
 import { Icon } from '../ui/Icon'
+import { ActionBar, EmptyState, PageHeader } from '../ui/Layout'
 import { Sheet } from '../ui/Sheet'
-import { Banner, StatusTag, type BannerMessage } from '../ui/Status'
+import { Banner, StatusBand, type BannerMessage } from '../ui/Status'
 import { useSearch } from '../ui/useSearch'
+
+const SEARCH_LIMIT = 30
 
 function inRange(initial: string, range: SurnameRange | undefined): boolean {
   if (!range || !initial) return true
@@ -39,13 +42,16 @@ export function LorryScreen() {
   const stock = useMeta<StockItem[]>('stock', [])
   useEffect(() => holdWakeLock(), [])
   return (
-    <div className="stack">
-      <div className="row">
-        <h1 className="grow">{copy.lorry.title}</h1>
-        <button type="button" className="btn small" onClick={() => setCounting(true)}>
-          {copy.lorry.count}
-        </button>
-      </div>
+    <div className="stack loose">
+      <PageHeader
+        title={copy.lorry.title}
+        actions={
+          <button type="button" className="btn small" onClick={() => setCounting(true)}>
+            <Icon name="boxes" />
+            {copy.lorry.count}
+          </button>
+        }
+      />
       <Segmented
         label={copy.lorry.title}
         value={mode}
@@ -54,8 +60,8 @@ export function LorryScreen() {
           setBanner(null)
         }}
         options={[
-          { value: 'members', label: copy.lorry.members },
-          { value: 'guests', label: copy.lorry.guests },
+          { value: 'members', label: copy.lorry.members, icon: 'users' },
+          { value: 'guests', label: copy.lorry.guests, icon: 'ticket' },
         ]}
       />
       <Banner message={banner} />
@@ -80,7 +86,7 @@ function Members({ stock, setBanner }: { stock: StockItem[]; setBanner: (m: Bann
   const [busy, setBusy] = useState(false)
   const [confirmRange, setConfirmRange] = useState(false)
   const [vouching, setVouching] = useState(false)
-  const results = useSearch(query, session?.keySecret ?? null)
+  const results = useSearch(query, session?.keySecret ?? null, SEARCH_LIMIT)
   const house = useLive(() => (selected ? db.households.get(selected) : undefined), [selected], undefined)
   const range = event?.settings.surname_split?.find((r) => r.device_label === session?.device.label)
   const sorted = useMemo(
@@ -113,6 +119,7 @@ function Members({ stock, setBanner }: { stock: StockItem[]; setBanner: (m: Bann
       setBanner(message)
       buzz(settled && settled.status !== 'done' ? 'refused' : 'ok')
       if (!settled || settled.status === 'done') setQuery('')
+      window.scrollTo({ top: 0 })
     } finally {
       setBusy(false)
     }
@@ -124,76 +131,101 @@ function Members({ stock, setBanner }: { stock: StockItem[]; setBanner: (m: Bann
     else void handOver()
   }
 
+  const next = () => {
+    setSelected(null)
+    setQuery('')
+    setBanner(null)
+    window.scrollTo({ top: 0 })
+  }
+
+  const searching = query.trim().length >= 2
+
   return (
     <>
-      {range ? <p className="muted">{copy.lorry.yourRange(range.from, range.to)}</p> : null}
-      <Field label={copy.lorry.search}>
-        <input
-          className="huge"
-          value={query}
-          onChange={(event) => {
-            setQuery(event.target.value)
-            setSelected(null)
-            setBanner(null)
-          }}
-          autoComplete="off"
-          autoCorrect="off"
-          spellCheck={false}
-          aria-label={copy.lorry.search}
-        />
-      </Field>
-      {house ? (
-        <HouseCard house={house} stock={stock} showRecipe selected />
-      ) : query.trim().length >= 2 ? (
-        <div className="stack">
-          {sorted.length === 0 ? <p className="muted">{copy.desk.noMatch}</p> : null}
-          {sorted.map(({ hit, house: row }) => (
-            <HouseCard key={hit.id} house={row!} showPeople={false} onSelect={() => setSelected(row!.id)} />
-          ))}
+      {range ? (
+        <div className="chips">
+          <span className="chip">
+            <Icon name="users" />
+            {copy.lorry.yourRange(range.from, range.to)}
+          </span>
         </div>
       ) : null}
+      <SearchInput
+        label={copy.lorry.search}
+        value={query}
+        onChange={(value) => {
+          setQuery(value)
+          setSelected(null)
+          setBanner(null)
+        }}
+      />
+      {house ? (
+        <HouseCard house={house} stock={stock} showRecipe />
+      ) : searching ? (
+        sorted.length === 0 ? (
+          <EmptyState icon="search" title={copy.desk.noMatch} body={copy.lorry.noMatchHint} />
+        ) : (
+          <div className="list">
+            {sorted.map(({ hit, house: row }) => (
+              <HouseRow key={hit.id} house={row!} onSelect={() => setSelected(row!.id)} />
+            ))}
+            {results.length >= SEARCH_LIMIT ? (
+              <div className="list-note">{copy.common.moreMatches(SEARCH_LIMIT)}</div>
+            ) : null}
+          </div>
+        )
+      ) : (
+        <EmptyState icon="handout" title={copy.lorry.startTitle} body={copy.lorry.startBody} />
+      )}
       {house && !house.merged_into && house.status !== 'red' ? (
-        <div className="action-bar">
-          <div className="inner">
-            {house.status === 'orange' || house.blocked ? (
-              <>
-                <Banner message={{ kind: 'orange', title: copy.lorry.needsDeacon }} />
-                <button
-                  type="button"
-                  className="btn deacon block"
-                  onClick={() => setVouching(true)}
-                  disabled={busy}
-                >
-                  <Icon name="warning" />
-                  {copy.lorry.vouch}
-                </button>
-              </>
-            ) : (
+        <ActionBar>
+          {house.status === 'orange' || house.blocked ? (
+            <>
+              <p className="bar-note">{copy.lorry.needsDeacon}</p>
               <button
                 type="button"
-                className={`btn block ${stale ? 'stale' : 'ready'}`}
-                onClick={start}
+                className="btn deacon block"
+                onClick={() => setVouching(true)}
                 disabled={busy}
               >
-                <Icon name="tick" />
-                {busy
-                  ? copy.lorry.handingOver
-                  : stale
-                    ? copy.lorry.handOverStale(copyAge ?? STALE_MS)
-                    : copy.lorry.handOver}
+                <Icon name="shield" />
+                {copy.lorry.vouch}
               </button>
-            )}
-            <button type="button" className="btn quiet block" onClick={() => setSelected(null)}>
-              {copy.common.back}
+            </>
+          ) : (
+            <button
+              type="button"
+              className={`btn block ${stale ? 'stale' : 'ready'}`}
+              onClick={start}
+              disabled={busy}
+            >
+              <Icon name={stale ? 'clock' : 'tick'} />
+              {busy
+                ? copy.lorry.handingOver
+                : stale
+                  ? copy.lorry.handOverStale(copyAge ?? STALE_MS)
+                  : copy.lorry.handOver}
             </button>
-          </div>
-        </div>
+          )}
+          <button type="button" className="btn quiet block small" onClick={() => setSelected(null)}>
+            <Icon name="back" />
+            {copy.common.back}
+          </button>
+        </ActionBar>
+      ) : house ? (
+        <ActionBar>
+          <button type="button" className="btn primary block" onClick={next}>
+            <Icon name="search" />
+            {copy.lorry.next}
+          </button>
+        </ActionBar>
       ) : null}
       {confirmRange && house && range ? (
         <Sheet title={copy.lorry.outsideRange(range.from, range.to)} onClose={() => setConfirmRange(false)}>
-          <HouseCard house={house} showPeople={false} />
+          <HouseSummary house={house} />
           <div className="actions">
             <button type="button" className="btn ready block" onClick={() => void handOver()}>
+              <Icon name="tick" />
               {copy.lorry.outsideConfirm}
             </button>
             <button type="button" className="btn quiet block" onClick={() => setConfirmRange(false)}>
@@ -230,7 +262,7 @@ function VouchSheet({
   return (
     <Sheet title={copy.lorry.vouchTitle} onClose={onClose}>
       <div className="stack">
-        <HouseCard house={house} showPeople={false} />
+        <HouseSummary house={house} />
         {deacons.length === 0 ? (
           <Banner message={{ kind: 'warn', title: copy.lorry.noDeacons }} />
         ) : (
@@ -255,6 +287,7 @@ function VouchSheet({
           disabled={!deacon || !reason.trim()}
           onClick={() => onVouch(deacon, reason.trim())}
         >
+          <Icon name="tick" />
           {copy.lorry.handOver}
         </button>
         <button type="button" className="btn quiet block" onClick={onClose}>
@@ -294,43 +327,57 @@ function Guests({ stock, setBanner }: { stock: StockItem[]; setBanner: (m: Banne
   }
   return (
     <>
-      <Field label={copy.lorry.guestSearch}>
-        <input
-          className="huge"
-          value={slip}
-          onChange={(event) => {
-            setSlip(event.target.value.replace(/\D/g, ''))
-            setBanner(null)
-          }}
-          inputMode="numeric"
-          autoComplete="off"
-          aria-label={copy.lorry.guestSearch}
-        />
-      </Field>
+      <SearchInput
+        label={copy.lorry.guestSearch}
+        value={slip}
+        inputMode="numeric"
+        onChange={(value) => {
+          setSlip(value.replace(/\D/g, ''))
+          setBanner(null)
+        }}
+      />
       {valid ? (
-        <div className="card stack">
-          <div className="row">
-            <div className="grow card-title">
-              {guest?.name ? `${number}: ${guest.name}` : `${copy.gate.slip} ${number}`}
+        <article className="house">
+          <StatusBand status={served ? 'red' : 'purple'} />
+          <div className="house-body">
+            <div>
+              <div className="house-name">{guest?.name ? guest.name : `${copy.gate.slip} ${number}`}</div>
+              <div className="chips" style={{ marginTop: 10 }}>
+                <span className="chip">
+                  <Icon name="ticket" />
+                  {copy.lorry.slipChip(number)}
+                </span>
+                {guest?.area ? (
+                  <span className="chip">
+                    <Icon name="gate" />
+                    {guest.area}
+                  </span>
+                ) : null}
+              </div>
             </div>
-            <StatusTag status={served ? 'red' : 'purple'} large />
+            {!guest ? <div className="callout warn">{copy.lorry.guestUnknown(number)}</div> : null}
+            {served ? <div className="callout red">{copy.lorry.guestServed(number)}</div> : null}
+            {guest?.left_at ? <p className="muted">{copy.lorry.guestLeft(number)}</p> : null}
+            {!served ? (
+              <div>
+                <div className="eyebrow" style={{ marginBottom: 8 }}>
+                  {copy.lorry.recipe}
+                </div>
+                <Recipe items={stock} size="guest" />
+              </div>
+            ) : null}
           </div>
-          {guest?.area ? <p className="muted">{guest.area}</p> : null}
-          {!guest ? <p>{copy.lorry.guestUnknown(number)}</p> : null}
-          {served ? <p>{copy.lorry.guestServed(number)}</p> : null}
-          {guest?.left_at ? <p>{copy.lorry.guestLeft(number)}</p> : null}
-          {!served ? <Recipe items={stock} size="guest" /> : null}
-        </div>
-      ) : null}
+        </article>
+      ) : (
+        <EmptyState icon="ticket" title={copy.lorry.guestStartTitle} body={copy.lorry.guestStartBody} />
+      )}
       {valid && !served ? (
-        <div className="action-bar">
-          <div className="inner">
-            <button type="button" className="btn ready block" onClick={() => void give()} disabled={busy}>
-              <Icon name="tick" />
-              {busy ? copy.lorry.handingOver : copy.lorry.tickPack}
-            </button>
-          </div>
-        </div>
+        <ActionBar>
+          <button type="button" className="btn ready block" onClick={() => void give()} disabled={busy}>
+            <Icon name="tick" />
+            {busy ? copy.lorry.handingOver : copy.lorry.tickPack}
+          </button>
+        </ActionBar>
       ) : null}
     </>
   )
@@ -346,7 +393,8 @@ function CountSheet({
   onSaved: (m: BannerMessage) => void
 }) {
   const [counts, setCounts] = useState<Record<number, string>>({})
-  const complete = stock.length > 0 && stock.every((item) => /^\d+$/.test(counts[item.id] ?? ''))
+  const filled = stock.filter((item) => /^\d+$/.test(counts[item.id] ?? '')).length
+  const complete = stock.length > 0 && filled === stock.length
   const save = async () => {
     await act('stock.count', {
       id: uuid7(),
@@ -361,10 +409,11 @@ function CountSheet({
     <Sheet title={copy.lorry.countTitle} onClose={onClose}>
       <p className="muted">{copy.lorry.countHint}</p>
       {stock.length === 0 ? <Banner message={{ kind: 'warn', title: copy.lorry.noStock }} /> : null}
-      <div className="stack">
+      <div className="stack" style={{ marginTop: 14 }}>
         {stock.map((item) => (
           <Field key={item.id} label={`${item.name} (${item.unit})`}>
             <input
+              className="huge num"
               inputMode="numeric"
               value={counts[item.id] ?? ''}
               onChange={(event) => setCounts({ ...counts, [item.id]: event.target.value.replace(/\D/g, '') })}
@@ -374,7 +423,8 @@ function CountSheet({
       </div>
       <div className="actions">
         <button type="button" className="btn primary block" disabled={!complete} onClick={() => void save()}>
-          {copy.common.save}
+          <Icon name="tick" />
+          {copy.lorry.saveCount(filled, stock.length)}
         </button>
         <button type="button" className="btn quiet block" onClick={onClose}>
           {copy.common.cancel}

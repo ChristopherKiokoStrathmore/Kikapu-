@@ -8,9 +8,10 @@ import type { OutboxItem, PersonKind, StoredHousehold, StoredPerson } from '../d
 import { buzz } from '../lib/device'
 import { displayPhone, nameTokens, normaliseName, tryNormalisePhone } from '../lib/normalise'
 import { uuid7 } from '../lib/uuid7'
-import { Field, Segmented, TextField } from '../ui/Field'
-import { HouseCard } from '../ui/HouseCard'
+import { SearchInput, Segmented, TextField } from '../ui/Field'
+import { HouseCard, HouseRow, HouseSummary } from '../ui/HouseCard'
 import { Icon } from '../ui/Icon'
+import { ActionBar, Card, EmptyState, Initials, PageHeader } from '../ui/Layout'
 import { Sheet } from '../ui/Sheet'
 import { Banner, type BannerMessage } from '../ui/Status'
 import { useSearch } from '../ui/useSearch'
@@ -47,6 +48,9 @@ const kindOptions = (['adult', 'youth', 'child'] as const).map((value) => ({
   value,
   label: copy.card.kinds[value],
 }))
+
+/** The local search returns at most this many; say so, so nobody scrolls looking for a family below it. */
+const SEARCH_LIMIT = 30
 
 function personPayload(draft: PersonDraft, withParents: boolean): Record<string, unknown> {
   const payload: Record<string, unknown> = {
@@ -122,7 +126,7 @@ export function DeskScreen() {
     house: StoredHousehold | undefined
     proceed: () => void
   } | null>(null)
-  const results = useSearch(query)
+  const results = useSearch(query, null, SEARCH_LIMIT)
   const selectedHouse = useLive(
     () => (selected ? db.households.get(selected) : undefined),
     [selected],
@@ -141,6 +145,7 @@ export function DeskScreen() {
     setBanner(null)
     setSelected(null)
     setForm({ mode: 'household', keyType, key, people: [blankPerson()] })
+    window.scrollTo({ top: 0 })
   }
 
   const noPhone = async () => {
@@ -201,16 +206,18 @@ export function DeskScreen() {
         if (joined) setSelected(joined)
       }
       reset()
+      window.scrollTo({ top: 0 })
     } finally {
       setBusy(false)
     }
   }
 
   if (!session) return null
+  const searching = query.trim().length >= 2 && !selectedHouse
 
   return (
-    <div className="stack">
-      <h1>{copy.desk.title}</h1>
+    <div className="stack loose">
+      <PageHeader title={copy.desk.title} sub={form ? undefined : copy.desk.searchHint} />
       <Banner message={banner} />
       {form ? (
         <FormView
@@ -224,39 +231,32 @@ export function DeskScreen() {
         />
       ) : (
         <>
-          <Segmented
-            label={copy.common.search}
-            value={searchBy}
-            onChange={(value) => {
-              setSearchBy(value)
-              setQuery('')
-            }}
-            options={[
-              { value: 'phone', label: copy.desk.usePhone },
-              { value: 'name', label: copy.desk.useName },
-            ]}
-          />
-          <Field
-            label={searchBy === 'phone' ? copy.desk.searchPhone : copy.desk.searchName}
-            hint={copy.desk.searchHint}
-          >
-            <input
-              className="huge"
+          <div className="stack">
+            <Segmented
+              label={copy.common.search}
+              value={searchBy}
+              onChange={(value) => {
+                setSearchBy(value)
+                setQuery('')
+              }}
+              options={[
+                { value: 'phone', label: copy.desk.usePhone, icon: 'phone' },
+                { value: 'name', label: copy.desk.useName, icon: 'user' },
+              ]}
+            />
+            <SearchInput
+              label={searchBy === 'phone' ? copy.desk.searchPhone : copy.desk.searchName}
               value={query}
-              onChange={(event) => {
-                setQuery(event.target.value)
+              onChange={(next) => {
+                setQuery(next)
                 setSelected(null)
               }}
               inputMode={searchBy === 'phone' ? 'tel' : 'text'}
-              autoComplete="off"
-              autoCorrect="off"
-              spellCheck={false}
-              aria-label={searchBy === 'phone' ? copy.desk.searchPhone : copy.desk.searchName}
             />
-          </Field>
+          </div>
           {selectedHouse ? (
-            <HouseCard house={selectedHouse} selected>
-              <div className="row" style={{ marginTop: 10 }}>
+            <HouseCard house={selectedHouse}>
+              <div className="row">
                 <button
                   type="button"
                   className="btn primary"
@@ -264,7 +264,7 @@ export function DeskScreen() {
                     setForm({ mode: 'person', householdId: selectedHouse.id, person: blankPerson('youth') })
                   }
                 >
-                  <Icon name="plus" />
+                  <Icon name="userPlus" />
                   {copy.desk.addPerson}
                 </button>
                 <button type="button" className="btn quiet" onClick={() => setSelected(null)}>
@@ -273,50 +273,63 @@ export function DeskScreen() {
               </div>
             </HouseCard>
           ) : null}
-          {query.trim().length >= 2 && !selectedHouse ? (
-            <div className="stack">
-              {results.length === 0 ? <p className="muted">{copy.desk.noMatch}</p> : null}
-              {results.map(({ hit, house, person }) =>
-                house ? (
-                  <HouseCard key={hit.id} house={house} onSelect={() => setSelected(house.id)} />
-                ) : person ? (
-                  <div key={hit.id} className="card">
-                    <div className="card-title">{person.full_name}</div>
-                    <p className="muted small">{copy.desk.parked(person.full_name)}</p>
-                  </div>
-                ) : null,
-              )}
-            </div>
-          ) : null}
-          <div className="action-bar">
-            <div className="inner">
-              {e164 && !exactHouse ? (
-                <button
-                  type="button"
-                  className="btn primary block"
-                  onClick={() => startHousehold('phone', e164)}
-                >
-                  <Icon name="plus" />
-                  {copy.desk.newWithPhone(displayPhone(e164))}
-                </button>
-              ) : null}
-              <div className="grid2">
-                <button type="button" className="btn" onClick={() => void noPhone()}>
-                  {copy.desk.noPhone}
-                </button>
-                <button
-                  type="button"
-                  className="btn"
-                  onClick={() => {
-                    setBanner(null)
-                    setForm({ mode: 'person', householdId: null, person: blankPerson('youth') })
-                  }}
-                >
-                  {copy.desk.youthAlone}
-                </button>
+          {searching ? (
+            results.length === 0 ? (
+              <EmptyState icon="search" title={copy.desk.noMatch} body={copy.desk.noMatchHint} />
+            ) : (
+              <div className="list">
+                {results.map(({ hit, house, person }) =>
+                  house ? (
+                    <HouseRow key={hit.id} house={house} onSelect={() => setSelected(house.id)} />
+                  ) : person ? (
+                    <div key={hit.id} className="list-row">
+                      <Initials name={person.full_name} />
+                      <span className="main">
+                        <span className="title">{person.full_name}</span>
+                        <span className="meta">{copy.desk.parked(person.full_name)}</span>
+                      </span>
+                    </div>
+                  ) : null,
+                )}
+                {results.length >= SEARCH_LIMIT ? (
+                  <div className="list-note">{copy.common.moreMatches(SEARCH_LIMIT)}</div>
+                ) : null}
               </div>
+            )
+          ) : null}
+          {!searching && !selectedHouse ? (
+            <EmptyState icon="users" title={copy.desk.startTitle} body={copy.desk.startBody} />
+          ) : null}
+          <ActionBar>
+            {e164 && !exactHouse ? (
+              <button
+                type="button"
+                className="btn primary block"
+                onClick={() => startHousehold('phone', e164)}
+              >
+                <Icon name="plus" />
+                {copy.desk.newWithPhone(displayPhone(e164))}
+              </button>
+            ) : null}
+            <div className="grid2">
+              <button type="button" className="btn small" onClick={() => void noPhone()}>
+                <Icon name="ticket" />
+                {copy.desk.noPhone}
+              </button>
+              <button
+                type="button"
+                className="btn small"
+                onClick={() => {
+                  setBanner(null)
+                  setForm({ mode: 'person', householdId: null, person: blankPerson('youth') })
+                  window.scrollTo({ top: 0 })
+                }}
+              >
+                <Icon name="user" />
+                {copy.desk.youthAlone}
+              </button>
             </div>
-          </div>
+          </ActionBar>
         </>
       )}
       {linkPrompt ? (
@@ -328,7 +341,7 @@ export function DeskScreen() {
           )}
           onClose={() => setLinkPrompt(null)}
         >
-          {linkPrompt.house ? <HouseCard house={linkPrompt.house} /> : null}
+          {linkPrompt.house ? <HouseSummary house={linkPrompt.house} /> : null}
           <div className="actions">
             <button
               type="button"
@@ -393,7 +406,7 @@ function FormView({
   const alone = form.mode === 'person' && form.householdId === null
   return (
     <form
-      className="stack"
+      className="stack loose"
       onSubmit={(event) => {
         event.preventDefault()
         onSave()
@@ -401,15 +414,22 @@ function FormView({
     >
       {form.mode === 'household' ? (
         form.keyType === 'church_id' ? (
-          <div className="panel">
-            <h2>{copy.desk.churchIdTitle(churchId ?? form.key)}</h2>
-            <p>{copy.desk.churchIdWrite(churchId ?? form.key)}</p>
+          <div className="banner info">
+            <span className="ico" aria-hidden="true">
+              <Icon name="ticket" />
+            </span>
+            <div className="grow">
+              <p>{copy.desk.churchIdTitle(churchId ?? form.key)}</p>
+              <p className="sub">{copy.desk.churchIdWrite(churchId ?? form.key)}</p>
+            </div>
           </div>
         ) : (
-          <div className="panel">
-            <div className="muted small">{copy.desk.keyLabel}</div>
-            <div className="big-number">{displayPhone(form.key)}</div>
-          </div>
+          <Card>
+            <div className="eyebrow">{copy.desk.keyLabel}</div>
+            <div className="hero-figure num" style={{ fontSize: 40, marginTop: 6 }}>
+              {displayPhone(form.key)}
+            </div>
+          </Card>
         )
       ) : house ? (
         <h2>{copy.desk.addToHouse(house.display_name)}</h2>
@@ -417,102 +437,121 @@ function FormView({
         <h2>{copy.desk.youthAlone}</h2>
       )}
       {people.map((person, index) => (
-        <div key={person.id} className="card stack">
-          <TextField
-            label={copy.desk.personName}
-            value={person.full_name}
-            onChange={(event) => updatePerson(index, { full_name: event.target.value })}
-            autoComplete="off"
-            autoCapitalize="words"
-            autoFocus={index === people.length - 1}
-          />
-          <Segmented
-            label={copy.desk.personKind}
-            value={person.kind}
-            options={kindOptions}
-            onChange={(kind) => updatePerson(index, { kind })}
-          />
-          {person.kind !== 'child' ? (
+        <Card
+          key={person.id}
+          title={people.length > 1 ? copy.desk.person(index + 1) : undefined}
+          actions={
+            form.mode === 'household' && form.people.length > 1 ? (
+              <button
+                type="button"
+                className="btn small quiet"
+                onClick={() => setForm({ ...form, people: form.people.filter((_, i) => i !== index) })}
+              >
+                <Icon name="trash" />
+                {copy.common.remove}
+              </button>
+            ) : undefined
+          }
+        >
+          <div className="stack">
             <TextField
-              label={`${copy.desk.personPhone} (${copy.common.optional})`}
-              value={person.phone}
-              onChange={(event) => updatePerson(index, { phone: event.target.value })}
-              inputMode="tel"
+              label={copy.desk.personName}
+              value={person.full_name}
+              onChange={(event) => updatePerson(index, { full_name: event.target.value })}
               autoComplete="off"
+              autoCapitalize="words"
+              autoFocus={index === people.length - 1}
             />
-          ) : null}
-          {alone && person.kind === 'youth' ? (
-            <>
-              <TextField
-                label={copy.desk.parent1}
-                value={person.parent1_name}
-                onChange={(event) => updatePerson(index, { parent1_name: event.target.value })}
-                autoCapitalize="words"
+            <div className="field">
+              <span className="label">{copy.desk.personKind}</span>
+              <Segmented
+                label={copy.desk.personKind}
+                value={person.kind}
+                options={kindOptions}
+                onChange={(kind) => updatePerson(index, { kind })}
               />
+            </div>
+            {person.kind !== 'child' ? (
               <TextField
-                label={copy.desk.parentPhone}
-                value={person.parent1_phone}
-                onChange={(event) => updatePerson(index, { parent1_phone: event.target.value })}
+                label={copy.desk.personPhone}
+                optional
+                value={person.phone}
+                onChange={(event) => updatePerson(index, { phone: event.target.value })}
                 inputMode="tel"
+                autoComplete="off"
               />
-              <TextField
-                label={`${copy.desk.parent2} (${copy.common.optional})`}
-                value={person.parent2_name}
-                onChange={(event) => updatePerson(index, { parent2_name: event.target.value })}
-                autoCapitalize="words"
-              />
-              <TextField
-                label={`${copy.desk.parentPhone} (${copy.common.optional})`}
-                value={person.parent2_phone}
-                onChange={(event) => updatePerson(index, { parent2_phone: event.target.value })}
-                inputMode="tel"
-              />
-              <label className="check">
-                <input
-                  type="checkbox"
-                  checked={person.parents_elsewhere}
-                  onChange={(event) => updatePerson(index, { parents_elsewhere: event.target.checked })}
+            ) : null}
+            {alone && person.kind === 'youth' ? (
+              <>
+                <hr className="hairline" />
+                <TextField
+                  label={copy.desk.parent1}
+                  value={person.parent1_name}
+                  onChange={(event) => updatePerson(index, { parent1_name: event.target.value })}
+                  autoCapitalize="words"
                 />
-                <span>{copy.desk.parentsElsewhere}</span>
-              </label>
-            </>
-          ) : null}
-          {form.mode === 'household' && form.people.length > 1 ? (
-            <button
-              type="button"
-              className="btn small quiet"
-              onClick={() => setForm({ ...form, people: form.people.filter((_, i) => i !== index) })}
-            >
-              {copy.common.remove}
-            </button>
-          ) : null}
-        </div>
+                <TextField
+                  label={copy.desk.parentPhone}
+                  value={person.parent1_phone}
+                  onChange={(event) => updatePerson(index, { parent1_phone: event.target.value })}
+                  inputMode="tel"
+                />
+                <TextField
+                  label={copy.desk.parent2}
+                  optional
+                  value={person.parent2_name}
+                  onChange={(event) => updatePerson(index, { parent2_name: event.target.value })}
+                  autoCapitalize="words"
+                />
+                <TextField
+                  label={copy.desk.parentPhone}
+                  optional
+                  value={person.parent2_phone}
+                  onChange={(event) => updatePerson(index, { parent2_phone: event.target.value })}
+                  inputMode="tel"
+                />
+                <label className="check">
+                  <input
+                    type="checkbox"
+                    checked={person.parents_elsewhere}
+                    onChange={(event) => updatePerson(index, { parents_elsewhere: event.target.checked })}
+                  />
+                  <span>{copy.desk.parentsElsewhere}</span>
+                </label>
+              </>
+            ) : null}
+          </div>
+        </Card>
       ))}
       {form.mode === 'household' ? (
         <button
           type="button"
-          className="btn block"
+          className="btn dashed block"
           onClick={() => setForm({ ...form, people: [...form.people, blankPerson('youth')] })}
         >
           <Icon name="plus" />
           {copy.desk.addAnother}
         </button>
       ) : null}
-      {error ? <p className="error-text">{error}</p> : null}
-      <div className="action-bar">
-        <div className="inner">
-          <button type="submit" className="btn primary block" disabled={busy}>
-            {busy
-              ? copy.common.saving
-              : form.mode === 'household'
-                ? copy.desk.saveHousehold
-                : copy.desk.savePerson}
-          </button>
-          <button type="button" className="btn quiet block" onClick={onCancel}>
-            {copy.common.cancel}
-          </button>
-        </div>
-      </div>
+      {error ? (
+        <p className="error-text" role="alert">
+          <Icon name="warning" />
+          {error}
+        </p>
+      ) : null}
+      <ActionBar>
+        <button type="submit" className="btn primary block" disabled={busy}>
+          <Icon name="tick" />
+          {busy
+            ? copy.common.saving
+            : form.mode === 'household'
+              ? copy.desk.saveHousehold
+              : copy.desk.savePerson}
+        </button>
+        <button type="button" className="btn quiet block small" onClick={onCancel}>
+          {copy.common.cancel}
+        </button>
+      </ActionBar>
     </form>
   )
 }

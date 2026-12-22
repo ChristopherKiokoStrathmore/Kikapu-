@@ -8,9 +8,26 @@ import { engine } from '../data/sync'
 import { APP_VERSION } from '../lib/config'
 import { canInstall, isIos, isStandalone, onInstallChange, promptInstall } from '../lib/device'
 import { TextField } from '../ui/Field'
-import { BasketMark, Icon } from '../ui/Icon'
+import { BasketMark, Icon, Weave } from '../ui/Icon'
+import { initialsOf } from '../ui/Layout'
 import { NumberPad, PinDots } from '../ui/NumberPad'
 import { Banner, type BannerMessage } from '../ui/Status'
+
+function Hero() {
+  return (
+    <div className="auth-hero">
+      <Weave className="weave" />
+      <div className="mark">
+        <BasketMark />
+      </div>
+      <h1>{copy.app.name}</h1>
+      <p>{copy.app.tagline}</p>
+      <p className="small" style={{ marginTop: 14, maxWidth: 420 }}>
+        {copy.login.heroLine}
+      </p>
+    </div>
+  )
+}
 
 export function Login() {
   const navigate = useNavigate()
@@ -65,68 +82,72 @@ export function Login() {
   }
 
   return (
-    <div className="login-screen">
-      <div className="login-brand">
-        <BasketMark />
-        <div>
-          <h1>{copy.app.name}</h1>
-          <div className="muted">{copy.app.tagline}</div>
-        </div>
-      </div>
-      <form className="stack" onSubmit={submit}>
-        <h2>{copy.login.title}</h2>
-        <Banner message={message} />
-        {editLabel ? (
+    <div className="auth">
+      <Hero />
+      <div className="auth-main">
+        <form className="auth-card stack loose" onSubmit={submit}>
+          <h2>{copy.login.title}</h2>
+          <Banner message={message} />
+          {editLabel ? (
+            <TextField
+              label={copy.login.deviceLabel}
+              hint={copy.login.deviceLabelHint}
+              value={deviceLabel}
+              onChange={(event) => setDeviceLabel(event.target.value)}
+              autoComplete="off"
+              autoCapitalize="words"
+              required
+            />
+          ) : (
+            <div className="device-line">
+              <Icon name="phone" />
+              <div className="grow">
+                <div className="muted small">{copy.login.deviceLabel}</div>
+                <strong>{deviceLabel}</strong>
+              </div>
+              <button
+                type="button"
+                className="btn small quiet"
+                aria-label={copy.login.changeDevice}
+                onClick={() => setEditLabel(true)}
+              >
+                {copy.common.change}
+              </button>
+            </div>
+          )}
           <TextField
-            label={copy.login.deviceLabel}
-            hint={copy.login.deviceLabelHint}
-            value={deviceLabel}
-            onChange={(event) => setDeviceLabel(event.target.value)}
-            autoComplete="off"
-            autoCapitalize="words"
+            label={copy.login.staffCode}
+            hint={copy.login.staffCodeHint}
+            value={staffCode}
+            onChange={(event) => setStaffCode(event.target.value.toUpperCase())}
+            autoComplete="username"
+            autoCapitalize="characters"
+            spellCheck={false}
             required
           />
-        ) : (
-          <div className="row">
-            <div className="grow">
-              <div className="muted small">{copy.login.deviceLabel}</div>
-              <strong>{deviceLabel}</strong>
+          <div>
+            <div className="field">
+              <span className="label" id="pin-label">
+                {copy.login.pin}
+              </span>
             </div>
-            <button type="button" className="btn small quiet" onClick={() => setEditLabel(true)}>
-              {copy.login.changeDevice}
-            </button>
+            <PinDots length={Math.max(4, pin.length)} filled={pin.length} />
+            <NumberPad value={pin} onChange={setPin} maxLength={8} label={copy.login.pin} />
           </div>
-        )}
-        <TextField
-          label={copy.login.staffCode}
-          hint={copy.login.staffCodeHint}
-          value={staffCode}
-          onChange={(event) => setStaffCode(event.target.value.toUpperCase())}
-          autoComplete="username"
-          autoCapitalize="characters"
-          spellCheck={false}
-          required
-        />
-        <div>
-          <div className="field">
-            <span id="pin-label">{copy.login.pin}</span>
-          </div>
-          <PinDots length={Math.max(4, pin.length)} filled={pin.length} />
-          <NumberPad value={pin} onChange={setPin} maxLength={8} label={copy.login.pin} />
-        </div>
-        <button type="submit" className="btn primary block" disabled={busy || pin.length < 4}>
-          {busy ? copy.login.signingIn : copy.login.signIn}
-        </button>
-        {installable ? (
-          <button type="button" className="btn block" onClick={() => void promptInstall()}>
-            <Icon name="download" />
-            {copy.login.install}
+          <button type="submit" className="btn primary block xl" disabled={busy || pin.length < 4}>
+            {busy ? copy.login.signingIn : copy.login.signIn}
           </button>
-        ) : isIos() && !isStandalone() ? (
-          <Banner message={{ kind: 'neutral', title: copy.login.iosInstall }} />
-        ) : null}
-        <p className="muted small">{copy.login.version(APP_VERSION)}</p>
-      </form>
+          {installable ? (
+            <button type="button" className="btn block" onClick={() => void promptInstall()}>
+              <Icon name="download" />
+              {copy.login.install}
+            </button>
+          ) : isIos() && !isStandalone() ? (
+            <Banner message={{ kind: 'neutral', title: copy.login.iosInstall }} />
+          ) : null}
+        </form>
+        <p className="auth-foot">{copy.login.version(APP_VERSION)}</p>
+      </div>
     </div>
   )
 }
@@ -144,31 +165,38 @@ export function LockScreen() {
     setPin('')
     if (outcome.result === 'wrong') setMessage({ kind: 'warn', title: copy.lock.wrong(outcome.left) })
   }
-  const notMe = async () => {
-    await signOut()
-  }
+  const name = session?.staff.name ?? ''
   return (
-    <div className="lock-screen stack">
-      <div className="login-brand">
-        <BasketMark />
-        <h1>{copy.lock.title}</h1>
+    <div className="auth">
+      <Hero />
+      <div className="auth-main">
+        <div className="auth-card stack loose">
+          <div className="lock-face">
+            <span className="avatar" aria-hidden="true">
+              {initialsOf(name)}
+            </span>
+            <h2>{copy.lock.title}</h2>
+            <p className="muted">{copy.lock.hint(name)}</p>
+          </div>
+          <Banner message={message} />
+          <div>
+            <PinDots length={Math.max(4, pin.length)} filled={pin.length} />
+            <NumberPad value={pin} onChange={setPin} maxLength={8} label={copy.login.pin} />
+          </div>
+          <button
+            type="button"
+            className="btn primary block xl"
+            onClick={() => void submit()}
+            disabled={busy || pin.length < 4}
+          >
+            <Icon name="unlock" />
+            {copy.lock.unlock}
+          </button>
+          <button type="button" className="btn quiet block" onClick={() => void signOut()}>
+            {copy.lock.notYou}
+          </button>
+        </div>
       </div>
-      <p>{copy.lock.hint(session?.staff.name ?? '')}</p>
-      <Banner message={message} />
-      <PinDots length={Math.max(4, pin.length)} filled={pin.length} />
-      <NumberPad value={pin} onChange={setPin} maxLength={8} label={copy.login.pin} />
-      <button
-        type="button"
-        className="btn primary block"
-        onClick={() => void submit()}
-        disabled={busy || pin.length < 4}
-      >
-        <Icon name="lock" />
-        {copy.common.confirm}
-      </button>
-      <button type="button" className="btn quiet block" onClick={() => void notMe()}>
-        {copy.lock.notYou}
-      </button>
     </div>
   )
 }
