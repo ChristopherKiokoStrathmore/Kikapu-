@@ -12,7 +12,7 @@ from apps.core.audit import audit
 from apps.core.context import Ctx
 from apps.core.errors import ApiError
 from apps.core.models import Event
-from apps.core.permissions import ADMIN, LORRY, require_role
+from apps.core.permissions import ADMIN, require_role
 from apps.core.refs import missing, parse_uuid, require_reason
 from apps.core.timeutil import end_of_day, iso, local_date, now
 
@@ -132,9 +132,9 @@ def pin_login(data: dict) -> dict[str, Any]:
             "device": device_payload(device),
             "event": event_payload(event, admin=staff.role == ADMIN),
             "church_id_next": next_church_id_counter(device),
-            # Lorry phones hold masked keys plus key_hash; with this key they hash a typed number and match it
-            # offline (docs/decisions.md D25). Desk and gate phones never get it. The risk is in D56.
-            "key_secret": event.hash_secret if staff.role in (LORRY, ADMIN) else None,
+            # Off by decision D56: a copied lorry phone could recover every member's number. The lorry matches
+            # the last 3 digits and confirms by name. Kept as a field so older app versions still parse the reply.
+            "key_secret": None,
         }
 
 

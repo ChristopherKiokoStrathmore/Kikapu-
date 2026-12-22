@@ -168,8 +168,8 @@ for the church. Brief section numbers refer to the build brief.
   house's hash lets anyone who copies its storage recover every member's phone number by trying all Kenyan mobile
   numbers, which takes minutes at most on a laptop. Masking then protects against looking at the screen, not against a
   stolen or copied phone. To switch it off, stop sending `key_secret` in `apps/accounts/services.py`: lorry search then
-  falls back to the last 3 digits, shown with names to confirm (built and tested). ASSUMPTION: kept as the plan
-  said, for you to decide (see O8, whose phones these are).
+  falls back to the last 3 digits, shown with names to confirm (built and tested). DECIDED 22 December: off.
+  No phone receives the secret; the lorry matches the last 3 digits and confirms by name.
 - **D57. Dates come from Nairobi time, never from UTC.** `now().date()` is the UTC date, which is still yesterday until
   3 am in Nairobi. A sign-in between midnight and 3 am on any day after the event's date got a token that had already
   expired, so a close-out running past midnight would have locked the administrator out until 3 am. On the event's

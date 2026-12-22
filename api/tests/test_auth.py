@@ -113,13 +113,10 @@ def test_every_response_has_server_time(api):
     assert "server_time" in api("desk").get("/api/v1/event").json()
 
 
-def test_only_lorry_and_admin_get_the_key_secret(event, devices, staff):
-    from apps.registry.normalise import key_hash
-
-    lorry = login(staff["lorry"], label="Lorry 1")
-    desk = login(staff["desk"], label="Desk 1")
-    assert desk["key_secret"] is None
-    assert key_hash(lorry["key_secret"], "+254712345678") == key_hash(event.hash_secret, "+254712345678")
+def test_no_phone_gets_the_key_secret(event, devices, staff):
+    """D56: with the secret, a copied lorry phone could recover every member's phone number."""
+    assert login(staff["lorry"], label="Lorry 1")["key_secret"] is None
+    assert login(staff["desk"], label="Desk 1")["key_secret"] is None
 
 
 def test_a_token_issued_after_midnight_lasts_until_that_night(event, devices, staff, monkeypatch):
