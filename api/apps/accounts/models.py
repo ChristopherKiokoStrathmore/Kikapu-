@@ -11,9 +11,16 @@ class Role(models.TextChoices):
     LORRY = "lorry", "Lorry"
     GATE = "gate", "Gate"
     ADMIN = "admin", "Admin"
+    DEVELOPER = "developer", "Developer"
 
 
-ROLE_GROUPS = {Role.DESK: "Desk", Role.LORRY: "Lorry", Role.GATE: "Gate", Role.ADMIN: "Admin"}
+ROLE_GROUPS = {
+    Role.DESK: "Desk",
+    Role.LORRY: "Lorry",
+    Role.GATE: "Gate",
+    Role.ADMIN: "Admin",
+    Role.DEVELOPER: "Developer",
+}
 
 
 class Staff(TimeStamped):
@@ -22,8 +29,10 @@ class Staff(TimeStamped):
     user = models.OneToOneField(settings.AUTH_USER_MODEL, on_delete=models.CASCADE, related_name="staff")
     event = models.ForeignKey("core.Event", on_delete=models.CASCADE, related_name="staff")
     staff_code = models.CharField(max_length=16, help_text="Staff phone number, normalised")
+    # A developer reads everything and changes nothing, until they unlock editing with a reason (break-glass).
+    edit_unlocked_until = models.DateTimeField(null=True, blank=True)
     display_name = models.CharField(max_length=80)
-    role = models.CharField(max_length=8, choices=Role.choices)
+    role = models.CharField(max_length=12, choices=Role.choices)
     is_named_deacon = models.BooleanField(default=False)
     own_household = models.ForeignKey(
         "registry.Household", null=True, blank=True, on_delete=models.SET_NULL, related_name="+"

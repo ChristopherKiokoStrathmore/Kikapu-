@@ -3,7 +3,7 @@ from rest_framework.response import Response
 
 from apps.accounts.throttles import DeviceGuestThrottle
 from apps.core.errors import ApiError
-from apps.core.permissions import ADMIN, GATE
+from apps.core.permissions import ADMIN, GATE, view_role
 from apps.core.views import KikapuView
 from apps.handout.models import Conflict
 from apps.sync.projection import project
@@ -19,7 +19,7 @@ class BoardView(KikapuView):
     def get(self, request: Request) -> Response:
         ctx = self.ctx(request)
         figures = services.gate_figures(ctx.event)
-        if ctx.staff.role != ADMIN:
+        if view_role(ctx.staff) != ADMIN:
             figures.pop("positions", None)
             return Response({"board": figures})
         from apps.registry.models import Flag, Household

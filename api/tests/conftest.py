@@ -20,6 +20,7 @@ DEVICE_LABELS = {
     "Lorry 2": "L2",
     "Gate 1": "G1",
     "Admin 1": "A1",
+    "Dev 1": "V1",
 }
 
 
@@ -70,6 +71,9 @@ def staff(event):
         "admin": StaffFactory(
             event=event, staff_code="+254700000401", display_name="Samuel Mutua", role="admin"
         ),
+        "developer": StaffFactory(
+            event=event, staff_code="+254700000501", display_name="Joseph Kariuki", role="developer"
+        ),
     }
 
 
@@ -81,6 +85,7 @@ DEFAULT_DEVICE = {
     "lorry2": "Lorry 2",
     "gate": "Gate 1",
     "admin": "Admin 1",
+    "developer": "Dev 1",
 }
 
 

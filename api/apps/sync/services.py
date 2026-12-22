@@ -13,6 +13,7 @@ from apps.core.changelog import head
 from apps.core.context import Ctx
 from apps.core.errors import ApiError
 from apps.core.locks import lock_action
+from apps.core.permissions import view_role
 from apps.core.refs import parse_uuid
 from apps.core.timeutil import now, parse_client_time
 from apps.guests import services as guests
@@ -234,7 +235,7 @@ def board_for(staff) -> dict[str, Any]:
         "gate": "closed" if event.gate_closed_at else "open",
         "serving_up_to": event.serving_up_to,
     }
-    if staff.role in ("gate", "lorry", "admin"):
+    if view_role(staff) in ("gate", "lorry", "admin"):
         board.update(gate_summary(event))
     return board
 

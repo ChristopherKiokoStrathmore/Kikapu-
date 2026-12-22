@@ -14,7 +14,7 @@ export const signInResponse = z.looseObject({
     id: z.string(),
     code: z.string(),
     name: z.string(),
-    role: z.enum(['desk', 'lorry', 'gate', 'admin']),
+    role: z.enum(['desk', 'lorry', 'gate', 'admin', 'developer']),
     is_named_deacon: z.boolean(),
     own_household_id: z.nullable(z.string()),
   }),

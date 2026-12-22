@@ -38,7 +38,7 @@ export function navFor(staff: Staff, openFlags = 0): NavGroup[] {
   const desk: NavItem = { to: '/desk', label: copy.nav.desk, icon: 'userPlus' }
   const lorry: NavItem = { to: '/lorry', label: copy.nav.lorry, icon: 'handout' }
   const gate: NavItem = { to: '/gate', label: copy.nav.gate, icon: 'gate' }
-  if (staff.role !== 'admin') {
+  if (staff.role !== 'admin' && staff.role !== 'developer') {
     const own = staff.role === 'desk' ? desk : staff.role === 'lorry' ? lorry : gate
     return [{ title: copy.nav.screens, items: staff.is_named_deacon ? [own, review] : [own] }]
   }
@@ -71,6 +71,14 @@ export function navFor(staff: Staff, openFlags = 0): NavGroup[] {
         { to: '/admin/audit', label: copy.nav.audit, icon: 'history' },
       ],
     },
+    ...(staff.role === 'developer'
+      ? [
+          {
+            title: copy.nav.groups.developer,
+            items: [{ to: '/admin/system', label: copy.nav.system, icon: 'key' as const }],
+          },
+        ]
+      : []),
   ]
 }
 
@@ -101,7 +109,7 @@ export function Shell({ children, wide = false }: { children: ReactNode; wide?: 
   const [drawer, setDrawer] = useState(false)
   if (!session) return null
   const { staff, device } = session
-  const admin = staff.role === 'admin'
+  const admin = staff.role === 'admin' || staff.role === 'developer'
   const groups = navFor(staff, staff.is_named_deacon || admin ? openFlags : 0)
   const tabs = groups[0]?.items ?? []
   return (
@@ -172,6 +180,19 @@ export function Shell({ children, wide = false }: { children: ReactNode; wide?: 
           ) : null}
         </header>
         <SyncBar />
+        {staff.role === 'developer' ? (
+          <div className="notices">
+            <div className="banner info" role="note">
+              <span className="ico" aria-hidden="true">
+                <Icon name="key" />
+              </span>
+              <div className="grow">
+                <p>{copy.system.readOnly}</p>
+                <p className="sub">{copy.system.readOnlyHint}</p>
+              </div>
+            </div>
+          </div>
+        ) : null}
         <main className={`page${wide ? ' wide' : ''}`}>{children}</main>
       </div>
       {drawer ? (

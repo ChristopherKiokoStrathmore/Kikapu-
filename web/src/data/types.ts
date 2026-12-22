@@ -1,6 +1,6 @@
 /** The records the API sends through /sync (the payload functions in api/apps), as stored on the phone. */
 
-export type Role = 'desk' | 'lorry' | 'gate' | 'admin'
+export type Role = 'desk' | 'lorry' | 'gate' | 'admin' | 'developer'
 export type HouseStatus = 'grey' | 'green' | 'red' | 'orange'
 export type BasketSize = 'standard' | 'large'
 export type PersonKind = 'adult' | 'youth' | 'child'

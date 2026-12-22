@@ -152,6 +152,12 @@ for the church. Brief section numbers refer to the build brief.
   `staff_code` like a household phone, so 0712 345 678 and +254712345678 are the same person. The API field keeps its
   name to avoid touching the outbox. Other phones never see a staff member's number: handovers, conflicts, the deacon
   list and the internal export show the person's name instead (CLAUDE.md: mask phone numbers).
+- **D65. A developer role reads everything and changes nothing by default** (22 Dec 2026, at the user's request). The
+  developer sees exactly what the administrator sees, unmasked. Writes are refused unless they unlock editing for
+  15 minutes with a reason ("break-glass"). The window, the reason and every change are in the audit log. This is a
+  time window, not the per-record unlock first asked for, because per-record locks would touch every screen just
+  before the freeze. Only the developer reaches /api/v1/system/: status, alerts, live sessions, phone blocking,
+  CSV exports and a JSON backup with no PIN or token hashes. The fairness rules still bind the developer.
 
 ## Added while building the web app (21 and 22 December)
 

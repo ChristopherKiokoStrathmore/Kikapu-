@@ -274,7 +274,7 @@ export class SyncEngine {
       await setMeta('event', event.event)
       const deacons = await api<{ deacons: Deacon[] }>('/deacons')
       await setMeta('deacons', deacons.deacons)
-      if (role === 'lorry' || role === 'admin') {
+      if (role === 'lorry' || role === 'admin' || role === 'developer') {
         const stock = await api<{ items: StockItem[] }>('/stock')
         await setMeta('stock', stock.items)
       }

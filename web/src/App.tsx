@@ -14,7 +14,13 @@ import { Shell } from './ui/Shell'
 
 const AdminRoutes = lazy(() => import('./screens/admin/AdminRoutes'))
 
-const HOME: Record<Role, string> = { desk: '/desk', lorry: '/lorry', gate: '/gate', admin: '/admin' }
+const HOME: Record<Role, string> = {
+  desk: '/desk',
+  lorry: '/lorry',
+  gate: '/gate',
+  admin: '/admin',
+  developer: '/admin/system',
+}
 
 function useIdleLock(minutes: number) {
   useEffect(() => {
@@ -82,7 +88,7 @@ export function App() {
         <Route
           path="desk"
           element={
-            <Allow roles={['desk', 'admin']}>
+            <Allow roles={['desk', 'admin', 'developer']}>
               <Shell>
                 <DeskScreen />
               </Shell>
@@ -100,7 +106,7 @@ export function App() {
         <Route
           path="lorry"
           element={
-            <Allow roles={['lorry', 'admin']}>
+            <Allow roles={['lorry', 'admin', 'developer']}>
               <Shell>
                 <LorryScreen />
               </Shell>
@@ -110,7 +116,7 @@ export function App() {
         <Route
           path="gate"
           element={
-            <Allow roles={['gate', 'admin']}>
+            <Allow roles={['gate', 'admin', 'developer']}>
               <Shell>
                 <GateScreen />
               </Shell>
@@ -120,7 +126,7 @@ export function App() {
         <Route
           path="admin/*"
           element={
-            <Allow roles={['admin']}>
+            <Allow roles={['admin', 'developer']}>
               <Suspense fallback={<p className="muted">{copy.common.loading}</p>}>
                 <AdminRoutes />
               </Suspense>

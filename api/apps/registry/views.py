@@ -2,7 +2,7 @@ from rest_framework.request import Request
 from rest_framework.response import Response
 
 from apps.core.errors import ApiError
-from apps.core.permissions import ADMIN, DESK, require_deacon
+from apps.core.permissions import ADMIN, DESK, require_deacon, view_role
 from apps.core.views import KikapuView
 from apps.sync.projection import project, project_many
 
@@ -41,7 +41,7 @@ class ReviewView(KikapuView):
 
     def get(self, request: Request) -> Response:
         ctx = self.ctx(request)
-        if ctx.staff.role not in (DESK, ADMIN):
+        if view_role(ctx.staff) not in (DESK, ADMIN):
             require_deacon(ctx.staff)
         flags = (
             Flag.objects.filter(event=ctx.event, status=Flag.Status.OPEN)

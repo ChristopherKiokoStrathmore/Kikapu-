@@ -8,7 +8,7 @@ from django.db.models import Q
 from apps.core.audit import audit
 from apps.core.context import Ctx
 from apps.core.errors import ApiError
-from apps.core.permissions import ADMIN, DESK, require_deacon, require_not_own, require_role
+from apps.core.permissions import ADMIN, DESK, acts_as_admin, require_deacon, require_not_own, require_role
 from apps.core.refs import missing, parse_uuid, require_live, require_reason
 from apps.core.timeutil import iso, now
 
@@ -504,7 +504,7 @@ def resolve_flag(ctx: Ctx, payload: dict) -> dict:
         target = lock_household(ctx.event, payload["merge_into"])
     person_house = flag.person.household if flag.person_id and flag.person else None
     require_not_own(ctx.staff, household, target, person_house)
-    if flag.type == Flag.Type.LARGE_SIZE and ctx.event.is_locked and ctx.staff.role != ADMIN:
+    if flag.type == Flag.Type.LARGE_SIZE and ctx.event.is_locked and not acts_as_admin(ctx.staff):
         raise ApiError("locked_after_handout", "Basket sizes are locked now that handout has started.")
 
     # Record the decision first, so the effects below never overwrite who made it.
@@ -669,7 +669,7 @@ def confirm_size(ctx: Ctx, payload: dict) -> dict:
     reason = require_reason(payload.get("reason"))
     household = lock_household(ctx.event, payload.get("household_id"))
     require_not_own(ctx.staff, household)
-    if ctx.event.is_locked and ctx.staff.role != ADMIN:
+    if ctx.event.is_locked and not acts_as_admin(ctx.staff):
         raise ApiError("locked_after_handout", "Basket sizes are locked now that handout has started.")
     size = payload.get("basket_size", Household.BasketSize.LARGE)
     if size not in Household.BasketSize.values:

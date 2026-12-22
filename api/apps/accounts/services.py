@@ -12,7 +12,7 @@ from apps.core.audit import audit
 from apps.core.context import Ctx
 from apps.core.errors import ApiError
 from apps.core.models import Event
-from apps.core.permissions import ADMIN, require_role
+from apps.core.permissions import ADMIN, require_role, view_role
 from apps.core.refs import missing, parse_uuid, require_reason
 from apps.core.timeutil import end_of_day, iso, local_date, now
 from apps.registry.normalise import try_normalise_phone
@@ -106,6 +106,14 @@ def pin_login(data: dict) -> dict[str, Any]:
                     "That phone number or PIN is not right.",
                     {"tries_left": MAX_TRIES - staff.failed_tries},
                 )
+                audit(
+                    staff.event,
+                    "auth.failed",
+                    table="staff",
+                    record_id=staff.pk,
+                    staff=staff,
+                    after={"device_label": label, "tries_left": MAX_TRIES - staff.failed_tries},
+                )
             staff.save(update_fields=["failed_tries", "locked_until", "updated_at"])
     if failure is not None:
         raise failure
@@ -133,7 +141,7 @@ def pin_login(data: dict) -> dict[str, Any]:
             "expires_at": iso(ends_at),
             "staff": staff_payload(staff),
             "device": device_payload(device),
-            "event": event_payload(event, admin=staff.role == ADMIN),
+            "event": event_payload(event, admin=view_role(staff) == ADMIN),
             "church_id_next": next_church_id_counter(device),
             # Off by decision D56: a copied lorry phone could recover every member's number. The lorry matches
             # the last 3 digits and confirms by name. Kept as a field so older app versions still parse the reply.

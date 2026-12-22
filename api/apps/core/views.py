@@ -10,7 +10,7 @@ from .context import Ctx
 from .errors import ApiError
 from .events import event_payload, set_phase, update_settings
 from .models import AuditLog
-from .permissions import ADMIN, ALL, AppVersionAllowed, HasRole, IsSignedIn
+from .permissions import ADMIN, ALL, AppVersionAllowed, HasRole, IsSignedIn, view_role
 from .timeutil import iso, now
 
 
@@ -59,7 +59,7 @@ class HealthView(APIView):
 class EventView(KikapuView):
     def get(self, request: Request) -> Response:
         ctx = self.ctx(request)
-        return Response({"event": event_payload(ctx.event, admin=ctx.staff.role == ADMIN)})
+        return Response({"event": event_payload(ctx.event, admin=view_role(ctx.staff) == ADMIN)})
 
 
 class EventSettingsView(KikapuView):
@@ -76,8 +76,29 @@ class EventPhaseView(KikapuView):
         return Response(set_phase(self.ctx(request), self.body(request)))
 
 
+def as_uuid(raw: str | None):
+    import uuid
+
+    try:
+        return uuid.UUID(str(raw)) if raw else None
+    except ValueError:
+        return None
+
+
+def parse_when(raw: str | None):
+    """An ISO date-time from a query string, or None. Bad input is ignored rather than refused."""
+    from django.utils.dateparse import parse_datetime
+
+    if not raw:
+        return None
+    try:
+        return parse_datetime(raw)
+    except ValueError:
+        return None
+
+
 class AuditLogView(KikapuView):
-    """GET /audit?before=<id>: the newest 100 audit rows, for the administrator."""
+    """GET /audit?before=<id>&action=&staff=&device=&since=&until=: the newest 100 matching audit rows."""
 
     allowed_roles = (ADMIN,)
 
@@ -89,9 +110,19 @@ class AuditLogView(KikapuView):
         before = request.query_params.get("before")
         if before and before.isdigit():
             rows = rows.filter(id__lt=int(before))
-        action = request.query_params.get("action")
+        params = request.query_params
+        action = params.get("action")
         if action:
             rows = rows.filter(action__startswith=action)
+        if str(params.get("staff") or "").isdigit():
+            rows = rows.filter(actor_staff_id=int(params["staff"]))
+        if as_uuid(params.get("device")):
+            rows = rows.filter(device_id=as_uuid(params.get("device")))
+        since, until = parse_when(params.get("since")), parse_when(params.get("until"))
+        if since:
+            rows = rows.filter(at__gte=since)
+        if until:
+            rows = rows.filter(at__lte=until)
         page = list(rows[:100])
         return Response(
             {

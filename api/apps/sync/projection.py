@@ -8,13 +8,14 @@ member phones. Named deacons get the review flags whatever their role.
 from typing import Any
 
 from apps.core.events import PUBLIC_SETTINGS
+from apps.core.permissions import view_role
 from apps.registry.normalise import key_hash, mask_phone
 
 PHONE_FIELDS = ("phone", "parent1_phone", "parent2_phone")
 
 
 def effective_roles(staff) -> list[str]:
-    roles = [staff.role]
+    roles = [view_role(staff)]
     if staff.is_named_deacon:
         roles.append("deacon")
     return roles
@@ -66,7 +67,7 @@ def event_for(data: dict, role: str) -> dict:
 
 def project(entity: str, data: dict, staff, event, op: str = "upsert") -> dict | None:
     """The record as this person's role may see it, or None if they may not see it at all."""
-    role = staff.role
+    role = view_role(staff)
     if op == "delete":
         return {"id": data.get("id")}
     if entity == "household":

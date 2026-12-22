@@ -2741,6 +2741,24 @@ button.chip {
   margin-top: 6px;
 }
 
+pre.json {
+  margin: 6px 0 0;
+  padding: 10px 12px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--r);
+  font-size: 13px;
+  line-height: 1.4;
+  white-space: pre-wrap;
+  word-break: break-word;
+  max-height: 260px;
+  overflow: auto;
+}
+
+td.nowrap-cell {
+  white-space: nowrap;
+}
+
 /* ---------------------------------------------------------------- board layout */
 
 .board-grid {
@@ -2869,4 +2887,16 @@ button.chip {
   body {
     background: var(--white);
   }
+}
+
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
 }

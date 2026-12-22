@@ -109,6 +109,7 @@ STAFF = [
     ("0700000202", "Lucy Njoroge", Role.LORRY, False),
     ("0700000301", "Ruth Kariuki", Role.GATE, True),
     ("0700000401", "Samuel Mutua", Role.ADMIN, False),
+    ("0700000501", "Joseph Kariuki", Role.DEVELOPER, False),
 ]
 
 

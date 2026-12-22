@@ -1,12 +1,35 @@
 """Role checks. Every rule is checked in the permission class AND again in the service layer."""
 
-from rest_framework.permissions import BasePermission
+from contextvars import ContextVar
+
+from rest_framework.permissions import SAFE_METHODS, BasePermission
 
 from .errors import ApiError
 from .versioning import is_older
 
-DESK, LORRY, GATE, ADMIN = "desk", "lorry", "gate", "admin"
-ALL = (DESK, LORRY, GATE, ADMIN)
+DESK, LORRY, GATE, ADMIN, DEVELOPER = "desk", "lorry", "gate", "admin", "developer"
+ALL = (DESK, LORRY, GATE, ADMIN, DEVELOPER)
+
+# True while the current request only reads (GET, HEAD, OPTIONS). Set by HasRole for each request.
+_reading: ContextVar[bool] = ContextVar("kikapu_reading", default=False)
+
+
+def edit_unlocked(staff) -> bool:
+    """A developer's break-glass window: open for a few minutes after they give a reason."""
+    from .timeutil import now
+
+    until = getattr(staff, "edit_unlocked_until", None)
+    return bool(until and until > now())
+
+
+def view_role(staff) -> str:
+    """The role whose view of the data this person gets. A developer sees what the administrator sees."""
+    return ADMIN if staff.role == DEVELOPER else staff.role
+
+
+def acts_as_admin(staff) -> bool:
+    """Admin, or a developer inside their break-glass window."""
+    return staff.role == ADMIN or (staff.role == DEVELOPER and edit_unlocked(staff))
 
 
 def session_of(request):
@@ -54,11 +77,17 @@ class HasRole(BasePermission):
         roles = getattr(view, "roles_by_method", {}).get(request.method) or getattr(
             view, "allowed_roles", ALL
         )
+        _reading.set(request.method in SAFE_METHODS)
         require_role(session.staff, *roles)
         return True
 
 
 def require_role(staff, *roles: str) -> None:
+    if staff.role in roles:
+        return
+    # A developer may do what the administrator may, but only reading, unless editing is unlocked.
+    if staff.role == DEVELOPER and ADMIN in roles and (_reading.get() or edit_unlocked(staff)):
+        return
     if staff.role not in roles:
         raise ApiError("role_forbidden", "Your role cannot do this.", {"role": staff.role})
 

@@ -5,6 +5,7 @@ from django_otp.admin import OTPAdminSite
 from drf_spectacular.views import SpectacularAPIView
 
 from apps.accounts import views as accounts
+from apps.core import system
 from apps.core import views as core
 from apps.guests import views as guests
 from apps.handout import views as handout
@@ -22,6 +23,16 @@ admin.site.site_title = "Kikapu"
 
 api = [
     path("healthz", core.HealthView.as_view()),
+    # developer only (apps/core/system.py)
+    path("system/status", system.StatusView.as_view()),
+    path("system/sessions", system.SessionsView.as_view()),
+    path("system/sessions/<int:session_id>/end", system.EndSessionView.as_view()),
+    path("system/devices/<uuid:device_id>/block", system.BlockDeviceView.as_view()),
+    path("system/devices/<uuid:device_id>/unblock", system.UnblockDeviceView.as_view()),
+    path("system/edit-unlock", system.EditUnlockView.as_view()),
+    path("system/export/audit.csv", system.AuditCsvView.as_view()),
+    path("system/export/handouts.csv", system.HandoutsCsvView.as_view()),
+    path("system/backup.json", system.BackupView.as_view()),
     path(
         "schema",
         SpectacularAPIView.as_view(authentication_classes=[], permission_classes=[]),

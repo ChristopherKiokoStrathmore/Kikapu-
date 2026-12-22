@@ -94,7 +94,8 @@ export function ReviewScreen() {
   }, [flags])
 
   if (!session) return null
-  const allowed = session.staff.is_named_deacon || session.staff.role === 'admin'
+  const allowed =
+    session.staff.is_named_deacon || session.staff.role === 'admin' || session.staff.role === 'developer'
   if (!allowed) return <Banner message={{ kind: 'warn', title: copy.review.notDeacon }} />
   const own = session.staff.own_household_id
 
