@@ -5,6 +5,7 @@ from apps.accounts.services import record_sync
 from apps.accounts.throttles import DeviceActionsThrottle
 from apps.core.changelog import head
 from apps.core.errors import ApiError
+from apps.core.practice import action_event
 from apps.core.views import KikapuView
 
 from . import services
@@ -51,5 +52,14 @@ class ActionsView(KikapuView):
             raise ApiError("validation_error", "Send at least one action.")
         if len(actions) > services.MAX_BATCH:
             raise ApiError("validation_error", f"Send at most {services.MAX_BATCH} actions at a time.")
-        results = services.apply_batch(request.auth, actions)
-        return Response({"results": results, "cursor": head(request.auth.staff.event)})
+        # Each batch names the event its actions were made in (practice mode, D66), so an action saved before
+        # practice was switched on or off still lands where it was made, and never in the other event.
+        home = request.auth.staff.event
+        event = action_event(home, request.headers.get("X-Event-Id"))
+        if event is None:
+            raise ApiError(
+                "other_event",
+                "These actions were saved for practice data that has since been wiped, so they were not sent.",
+            )
+        results = services.apply_batch(request.auth, actions, event)
+        return Response({"results": results, "cursor": head(event)})

@@ -13,3 +13,10 @@ class Ctx:
     device: Any
     at: datetime  # when it happened: corrected device time from the outbox, or server time online
     action_id: uuid.UUID | None = None
+    # The staff member's own (real) event. Differs from `event` only in practice mode, where `event` is the twin.
+    home_event: Any = None
+
+    @property
+    def people_event(self) -> Any:
+        """Where staff and phone labels live: always the real event, even in practice mode."""
+        return self.home_event or self.event

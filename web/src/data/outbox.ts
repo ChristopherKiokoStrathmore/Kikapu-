@@ -63,6 +63,7 @@ export async function enqueue(
     payload,
     at: options.at,
     staff_id: options.staffId,
+    event_id: (await db.meta.get('eventId'))?.v as string | undefined,
     status: 'pending',
     touched: [],
     created: Date.now(),
@@ -223,9 +224,34 @@ export async function recoverSending(): Promise<void> {
   if (stuck.length) await backToPending(stuck)
 }
 
+/** The next actions to send, in order, all from the same event, so each batch goes to the event it was made in. */
 export async function nextBatch(size: number): Promise<OutboxItem[]> {
   const pending = await db.outbox.where('status').equals('pending').sortBy('seq')
-  return pending.slice(0, size)
+  const first = pending[0]
+  if (!first) return []
+  const batch: OutboxItem[] = []
+  for (const item of pending) {
+    if (batch.length >= size || item.event_id !== first.event_id) break
+    batch.push(item)
+  }
+  return batch
+}
+
+/** Hold back only the actions made in an event that is neither the real event nor its practice twin. */
+export async function holdBackOutside(family: string[], message: string): Promise<number> {
+  const waiting = await db.outbox.where('status').anyOf(['pending', 'sending']).toArray()
+  const outside = waiting.filter((item) => item.event_id && !family.includes(item.event_id))
+  if (!outside.length) return 0
+  const now = Date.now()
+  await db.outbox.bulkPut(
+    outside.map((item) => ({
+      ...item,
+      status: 'rejected' as const,
+      settled: now,
+      error: { code: 'other_event', message, details: {} },
+    })),
+  )
+  return outside.length
 }
 
 export async function markSending(items: OutboxItem[]): Promise<void> {

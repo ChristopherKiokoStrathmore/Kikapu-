@@ -180,6 +180,14 @@ export function Shell({ children, wide = false }: { children: ReactNode; wide?: 
           ) : null}
         </header>
         <SyncBar />
+        {event?.practice ? (
+          <div className="practice-band" role="status">
+            <Icon name="sparkle" />
+            <span>
+              <strong>{copy.practice.band}</strong> {copy.practice.bandHint}
+            </span>
+          </div>
+        ) : null}
         {staff.role === 'developer' ? (
           <div className="notices">
             <div className="banner info" role="note">

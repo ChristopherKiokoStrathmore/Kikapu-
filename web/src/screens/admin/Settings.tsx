@@ -127,6 +127,7 @@ export function Settings() {
         {event && draft ? (
           <>
             <RunTheDay event={event} phase={phase} setPending={setPending} send={send.mutate} />
+            <PracticeCard event={event} send={send.mutate} />
             <CutoffCard draft={draft} setDraft={setDraft} locked={event.locked} />
             <Card title={copy.settings.gate} hint={copy.settings.gateHint}>
               <Setting title={copy.settings.warnMinutes} hint={copy.settings.warnMinutesHint}>
@@ -675,6 +676,86 @@ function TextsCard({
           <p className="muted small mt-s">{copy.settings.chars(message.length)}</p>
         </div>
       </div>
+    </Card>
+  )
+}
+
+type PracticeAsk = 'start' | 'stop' | 'wipe' | null
+
+/** Practice mode (D66): train on made-up families, kept apart from the real day. */
+function PracticeCard({
+  event,
+  send,
+}: {
+  event: EventInfo
+  send: (options: { path: string; body?: Record<string, unknown>; success?: string }) => void
+}) {
+  const [ask, setAsk] = useState<PracticeAsk>(null)
+  const on = Boolean(event.practice)
+  return (
+    <Card title={copy.practice.title} hint={copy.practice.hint}>
+      <p className="muted">{on ? copy.practice.on : copy.practice.off}</p>
+      <ActionBar>
+        {on ? (
+          <>
+            <button
+              type="button"
+              className="button"
+              onClick={() =>
+                send({
+                  path: '/practice/load',
+                  body: { households: 40, guests: 20 },
+                  success: copy.practice.loaded(40),
+                })
+              }
+            >
+              <Icon name="plus" />
+              {copy.practice.load}
+            </button>
+            <button type="button" className="button secondary" onClick={() => setAsk('stop')}>
+              {copy.practice.stop}
+            </button>
+          </>
+        ) : (
+          <button type="button" className="button" onClick={() => setAsk('start')}>
+            {copy.practice.start}
+          </button>
+        )}
+        <button type="button" className="button secondary" onClick={() => setAsk('wipe')}>
+          <Icon name="trash" />
+          {copy.practice.wipe}
+        </button>
+      </ActionBar>
+      <p className="hint">{on ? copy.practice.loadHint : copy.practice.startHint}</p>
+      {ask === 'start' || ask === 'stop' ? (
+        <ConfirmSheet
+          title={ask === 'start' ? copy.practice.start : copy.practice.stop}
+          body={ask === 'start' ? copy.practice.startConfirm : copy.practice.stopConfirm}
+          confirmLabel={ask === 'start' ? copy.practice.start : copy.practice.stop}
+          onConfirm={() => {
+            send({
+              path: '/event/practice',
+              body: { on: ask === 'start' },
+              success: ask === 'start' ? copy.practice.started : copy.practice.stopped,
+            })
+            setAsk(null)
+          }}
+          onClose={() => setAsk(null)}
+        />
+      ) : null}
+      {ask === 'wipe' ? (
+        <ReasonSheet
+          title={copy.practice.wipe}
+          body={copy.practice.wipeHint}
+          confirmLabel={copy.practice.wipe}
+          confirmIcon="trash"
+          onConfirm={(reason) => {
+            send({ path: '/practice/wipe', body: { reason }, success: copy.practice.wiped })
+            setAsk(null)
+          }}
+          onClose={() => setAsk(null)}
+        />
+      ) : null}
     </Card>
   )
 }

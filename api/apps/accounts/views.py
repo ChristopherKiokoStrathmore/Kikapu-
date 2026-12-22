@@ -37,7 +37,7 @@ class DeaconListView(KikapuView):
 
     def get(self, request: Request) -> Response:
         ctx = self.ctx(request)
-        deacons = Staff.objects.filter(event=ctx.event, is_named_deacon=True, active=True)
+        deacons = Staff.objects.filter(event=ctx.people_event, is_named_deacon=True, active=True)
         return Response({"deacons": [{"id": str(s.pk), "name": s.display_name} for s in deacons]})
 
 
@@ -48,7 +48,7 @@ class DeviceListView(KikapuView):
         ctx = self.ctx(request)
         moment = now()
         rows = []
-        for device in Device.objects.filter(event=ctx.event).prefetch_related("sessions__staff"):
+        for device in Device.objects.filter(event=ctx.people_event).prefetch_related("sessions__staff"):
             live = next(
                 (s for s in device.sessions.all() if s.revoked_at is None and s.ends_at > moment), None
             )
@@ -102,7 +102,7 @@ class StaffListView(KikapuView):
                         "locked": bool(s.locked_until and s.locked_until > moment),
                         "locked_until": iso(s.locked_until),
                     }
-                    for s in Staff.objects.filter(event=ctx.event)
+                    for s in Staff.objects.filter(event=ctx.people_event)
                 ]
             }
         )

@@ -345,7 +345,7 @@ def _vouching_staff(ctx: Ctx, staff_ref: Any):
         staff_id = int(str(staff_ref))
     except ValueError:
         raise ApiError("validation_error", "Choose the deacon who vouched.") from None
-    staff = Staff.objects.filter(event=ctx.event, pk=staff_id, active=True).first()
+    staff = Staff.objects.filter(event=ctx.people_event, pk=staff_id, active=True).first()
     if staff is None:
         raise ApiError("not_found", "That deacon was not found.", {"vouched_by": str(staff_ref)})
     return staff

@@ -2900,3 +2900,28 @@ td.nowrap-cell {
   white-space: nowrap;
   border: 0;
 }
+
+/* Practice mode (D66): impossible to miss, on every screen. Amber, never a status colour. */
+.practice-band {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  padding: 10px var(--gap);
+  background: repeating-linear-gradient(135deg, #ffe7b3 0 14px, #ffd98a 14px 28px);
+  color: #3d2400;
+  border-bottom: 2px solid #7a4300;
+  font-size: 16px;
+  text-align: center;
+}
+
+.practice-band strong {
+  letter-spacing: 0.12em;
+  font-weight: 900;
+}
+
+.practice-band svg {
+  width: 20px;
+  height: 20px;
+  flex: none;
+}

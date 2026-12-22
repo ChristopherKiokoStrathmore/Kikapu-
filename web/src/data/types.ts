@@ -137,6 +137,9 @@ export interface EventInfo {
   gate_closed_at: string | null
   serving_up_to: number | null
   settings: EventSettings
+  /** Practice mode (D66): true when this is the practice twin of the real event. */
+  practice?: boolean
+  home_event_id?: string
 }
 
 export interface Board {
@@ -208,6 +211,8 @@ export interface OutboxItem {
   payload: Record<string, unknown>
   at: string
   staff_id: string
+  /** The event the action was made in; the server files it there (practice mode, D66). */
+  event_id?: string
   status: OutboxStatus
   touched: Touch[]
   created: number

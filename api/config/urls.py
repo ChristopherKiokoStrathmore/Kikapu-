@@ -49,6 +49,9 @@ api = [
     path("event/settings", core.EventSettingsView.as_view()),
     path("event/phase", core.EventPhaseView.as_view()),
     path("event/preview", stock.CutoffPreviewView.as_view()),
+    path("event/practice", core.PracticeView.as_view()),
+    path("practice/load", core.PracticeLoadView.as_view()),
+    path("practice/wipe", core.PracticeWipeView.as_view()),
     # registry and review
     path("households/search", registry.HouseholdSearchView.as_view()),
     path("households/<uuid:household_id>", registry.HouseholdDetailView.as_view()),

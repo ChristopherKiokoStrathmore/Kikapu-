@@ -14,6 +14,7 @@ from apps.core.context import Ctx
 from apps.core.errors import ApiError
 from apps.core.locks import lock_action
 from apps.core.permissions import view_role
+from apps.core.practice import data_event
 from apps.core.refs import parse_uuid
 from apps.core.timeutil import now, parse_client_time
 from apps.guests import services as guests
@@ -94,7 +95,7 @@ def _not_processed(action_id: Any) -> dict[str, Any]:
     }
 
 
-def apply_batch(session, actions: list) -> list[dict[str, Any]]:
+def apply_batch(session, actions: list, event=None) -> list[dict[str, Any]]:
     """Applied in seq order, each in its own transaction. Results come back in the order sent.
 
     If one action fails for a reason that may pass (a server error), the rest of the batch is left for the
@@ -108,14 +109,14 @@ def apply_batch(session, actions: list) -> list[dict[str, Any]]:
         if stopped:
             results[index] = _not_processed(raw.get("id") if isinstance(raw, dict) else None)
             continue
-        result = apply_one(session, raw)
+        result = apply_one(session, raw, event)
         results[index] = result
         if result.get("status") == "error":
             stopped = True
     return [r for r in results if r is not None]
 
 
-def apply_one(session, raw: Any) -> dict[str, Any]:
+def apply_one(session, raw: Any, event=None) -> dict[str, Any]:
     if not isinstance(raw, dict):
         return {
             "id": None,
@@ -141,7 +142,14 @@ def apply_one(session, raw: Any) -> dict[str, Any]:
                     raise ApiError("validation_error", f"Unknown action type: {kind or 'none'}.")
                 at = parse_client_time(raw.get("at"), now())
                 staff = staff_for_action(session, raw.get("staff_id"), at)
-                ctx = Ctx(event=staff.event, staff=staff, device=session.device, at=at, action_id=action_id)
+                ctx = Ctx(
+                    event=event or data_event(staff.event),
+                    staff=staff,
+                    device=session.device,
+                    at=at,
+                    action_id=action_id,
+                    home_event=staff.event,
+                )
                 with transaction.atomic():
                     outcome = service(ctx, payload)
             except ApiError as exc:
@@ -208,10 +216,10 @@ def feed(staff, since: int, limit: int) -> dict[str, Any]:
     """Only the newest change per record after the cursor (docs/decisions.md D28). since=0 is a full snapshot,
     in pages. The head is read first and the page never goes past it, so a row that commits during this
     request is picked up by the next one, never skipped (D29)."""
-    event = staff.event
+    event = data_event(staff.event)
     top = head(event)
     if since > top:
-        return {"cursor": top, "more": False, "reset": True, "changes": []}
+        return {"cursor": top, "more": False, "reset": True, "changes": [], "event_id": str(event.id)}
     with connection.cursor() as cursor:
         cursor.execute(FEED_SQL, [event.id, since, top, effective_roles(staff), limit + 1])
         rows = cursor.fetchall()
@@ -223,11 +231,11 @@ def feed(staff, since: int, limit: int) -> dict[str, Any]:
         if data is not None:
             changes.append({"id": row_id, "entity": entity, "entity_id": entity_id, "op": op, "data": data})
     cursor_out = rows[-1][0] if more else top
-    return {"cursor": cursor_out, "more": more, "changes": changes}
+    return {"cursor": cursor_out, "more": more, "changes": changes, "event_id": str(event.id)}
 
 
 def board_for(staff) -> dict[str, Any]:
-    event = staff.event
+    event = data_event(staff.event)
     board: dict[str, Any] = {
         "phase": event.phase,
         "status": event.status,

@@ -10,7 +10,7 @@ from .context import Ctx
 from .errors import ApiError
 from .events import event_payload, set_phase, update_settings
 from .models import AuditLog
-from .permissions import ADMIN, ALL, AppVersionAllowed, HasRole, IsSignedIn, view_role
+from .permissions import ADMIN, ALL, DEVELOPER, AppVersionAllowed, HasRole, IsSignedIn, view_role
 from .timeutil import iso, now
 
 
@@ -22,7 +22,12 @@ class KikapuView(APIView):
 
     def ctx(self, request: Request) -> Ctx:
         session = request.auth
-        return Ctx(event=session.staff.event, staff=session.staff, device=session.device, at=now())
+        from .practice import data_event
+
+        home = session.staff.event
+        return Ctx(
+            event=data_event(home), staff=session.staff, device=session.device, at=now(), home_event=home
+        )
 
     def body(self, request: Request) -> dict[str, Any]:
         data = request.data
@@ -145,3 +150,44 @@ class AuditLogView(KikapuView):
                 "next_before": page[-1].id if len(page) == 100 else None,
             }
         )
+
+
+class PracticeView(KikapuView):
+    """POST /event/practice {"on": true|false}: switch every phone to practice data, or back to the real day."""
+
+    allowed_roles = (ADMIN, DEVELOPER)
+
+    def post(self, request: Request) -> Response:
+        from .practice import set_practice
+
+        return Response(set_practice(self.ctx(request), bool(self.body(request).get("on"))))
+
+
+class PracticeLoadView(KikapuView):
+    """POST /practice/load {"households": 40, "guests": 20}: made-up families for training."""
+
+    allowed_roles = (ADMIN, DEVELOPER)
+
+    def post(self, request: Request) -> Response:
+        from .practice import load_families
+
+        body = self.body(request)
+        households = body.get("households", 40)
+        guests = body.get("guests", 20)
+        if not isinstance(households, int) or not isinstance(guests, int):
+            raise ApiError("validation_error", "Send whole numbers.")
+        return Response(
+            load_families(self.ctx(request), households=households, guests=min(max(guests, 0), 200))
+        )
+
+
+class PracticeWipeView(KikapuView):
+    """POST /practice/wipe {"reason": "..."}: delete practice data only. Logged on the real event."""
+
+    allowed_roles = (ADMIN, DEVELOPER)
+
+    def post(self, request: Request) -> Response:
+        from .practice import wipe
+        from .refs import require_reason
+
+        return Response(wipe(self.ctx(request), require_reason(self.body(request).get("reason"))))

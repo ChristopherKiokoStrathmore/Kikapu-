@@ -135,13 +135,14 @@ def pin_login(data: dict) -> dict[str, Any]:
         )
         audit(event, "auth.login", table="device", record_id=device.id, staff=staff, device=device)
         from apps.core.events import event_payload
+        from apps.core.practice import data_event
 
         return {
             "token": token,
             "expires_at": iso(ends_at),
             "staff": staff_payload(staff),
             "device": device_payload(device),
-            "event": event_payload(event, admin=view_role(staff) == ADMIN),
+            "event": event_payload(data_event(event), admin=view_role(staff) == ADMIN),
             "church_id_next": next_church_id_counter(device),
             # Off by decision D56: a copied lorry phone could recover every member's number. The lorry matches
             # the last 3 digits and confirms by name. Kept as a field so older app versions still parse the reply.
@@ -215,7 +216,7 @@ def staff_for_action(session: DeviceSession, staff_ref: Any, at) -> Staff:
 def revoke_staff(ctx: Ctx, staff_id: Any, payload: dict) -> dict[str, Any]:
     require_role(ctx.staff, ADMIN)
     reason = require_reason(payload.get("reason"))
-    staff = Staff.objects.select_for_update().filter(event=ctx.event, pk=staff_id).first()
+    staff = Staff.objects.select_for_update().filter(event=ctx.people_event, pk=staff_id).first()
     if staff is None:
         raise missing(staff_id, "staff member")
     staff.active = False
@@ -237,7 +238,7 @@ def revoke_staff(ctx: Ctx, staff_id: Any, payload: dict) -> dict[str, Any]:
 @transaction.atomic
 def unlock_staff(ctx: Ctx, staff_id: Any, payload: dict) -> dict[str, Any]:
     require_role(ctx.staff, ADMIN)
-    staff = Staff.objects.select_for_update().filter(event=ctx.event, pk=staff_id).first()
+    staff = Staff.objects.select_for_update().filter(event=ctx.people_event, pk=staff_id).first()
     if staff is None:
         raise missing(staff_id, "staff member")
     staff.failed_tries = 0
@@ -262,7 +263,9 @@ def revoke_device(ctx: Ctx, device_id: Any, payload: dict, *, release: bool = Fa
     require_role(ctx.staff, ADMIN)
     reason = require_reason(payload.get("reason"))
     device = (
-        Device.objects.select_for_update().filter(event=ctx.event, id=parse_uuid(device_id, "id")).first()
+        Device.objects.select_for_update()
+        .filter(event=ctx.people_event, id=parse_uuid(device_id, "id"))
+        .first()
     )
     if device is None:
         raise missing(device_id, "device")

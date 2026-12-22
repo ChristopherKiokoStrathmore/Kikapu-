@@ -40,7 +40,9 @@ def _level(problem: bool, warning: bool = False) -> str:
     return "problem" if problem else "warning" if warning else "ok"
 
 
-def status(event) -> dict[str, Any]:
+def status(event, home=None) -> dict[str, Any]:
+    """Counts come from `event` (the practice twin in practice mode); staff and phones from the real event."""
+    home = home or event
     from apps.accounts.models import Device, Staff
     from apps.guests.models import Guest
     from apps.handout.models import Conflict, Handout
@@ -61,7 +63,7 @@ def status(event) -> dict[str, Any]:
         f"{m.app_label}.{m.name}" for m, _ in executor.migration_plan(executor.loader.graph.leaf_nodes())
     ]
 
-    devices = Device.objects.filter(event=event, install_id__isnull=False, revoked=False)
+    devices = Device.objects.filter(event=home, install_id__isnull=False, revoked=False)
     stale = [
         {"id": str(d.id), "label": d.label, "last_sync_at": iso(d.last_sync_at)}
         for d in devices
@@ -70,7 +72,7 @@ def status(event) -> dict[str, Any]:
     conflicts_hour = Conflict.objects.filter(event=event, created_at__gte=moment - timedelta(hours=1)).count()
     locked = [
         {"id": str(s.pk), "name": s.display_name, "locked_until": iso(s.locked_until)}
-        for s in Staff.objects.filter(event=event, locked_until__gt=moment)
+        for s in Staff.objects.filter(event=home, locked_until__gt=moment)
     ]
     counts = {
         "households": Household.objects.filter(event=event, merged_into__isnull=True, size__gt=0).count(),
@@ -175,7 +177,7 @@ class StatusView(SystemView):
         ctx = self.ctx(request)
         return Response(
             {
-                **status(ctx.event),
+                **status(ctx.event, ctx.people_event),
                 "alerts": alerts(ctx.event),
                 "edit_until": iso(ctx.staff.edit_unlocked_until),
             }
@@ -191,7 +193,9 @@ class SessionsView(SystemView):
         ctx = self.ctx(request)
         moment = now()
         rows = (
-            DeviceSession.objects.filter(staff__event=ctx.event, revoked_at__isnull=True, ends_at__gt=moment)
+            DeviceSession.objects.filter(
+                staff__event=ctx.people_event, revoked_at__isnull=True, ends_at__gt=moment
+            )
             .select_related("staff", "device")
             .order_by("device__label")
         )
@@ -222,7 +226,9 @@ class EndSessionView(SystemView):
 
         ctx = self.ctx(request)
         session = (
-            DeviceSession.objects.select_for_update().filter(id=session_id, staff__event=ctx.event).first()
+            DeviceSession.objects.select_for_update()
+            .filter(id=session_id, staff__event=ctx.people_event)
+            .first()
         )
         if session is None:
             raise missing(session_id, "session")
@@ -230,7 +236,7 @@ class EndSessionView(SystemView):
             session.revoked_at = now()
             session.save(update_fields=["revoked_at", "updated_at"])
             audit(
-                ctx.event,
+                ctx.people_event,
                 "session.end",
                 table="device_session",
                 record_id=session.id,
@@ -254,7 +260,9 @@ class BlockDeviceView(SystemView):
         ctx = self.ctx(request)
         reason = require_reason(self.body(request).get("reason"))
         device = (
-            Device.objects.select_for_update().filter(event=ctx.event, id=parse_uuid(device_id, "id")).first()
+            Device.objects.select_for_update()
+            .filter(event=ctx.people_event, id=parse_uuid(device_id, "id"))
+            .first()
         )
         if device is None:
             raise missing(device_id, "device")
@@ -266,7 +274,7 @@ class BlockDeviceView(SystemView):
                 revoked_at=now()
             )
         audit(
-            ctx.event,
+            ctx.people_event,
             "device.block" if self.block else "device.unblock",
             table="device",
             record_id=device.id,
@@ -299,7 +307,7 @@ class EditUnlockView(SystemView):
             action = "developer.edit_unlock"
         staff.save(update_fields=["edit_unlocked_until", "updated_at"])
         audit(
-            ctx.event,
+            ctx.people_event,
             action,
             table="staff",
             record_id=staff.pk,
@@ -324,12 +332,16 @@ def _csv(name: str, header: list[str], rows: list[list[Any]]) -> HttpResponse:
 class AuditCsvView(SystemView):
     def get(self, request: Request) -> HttpResponse:
         ctx = self.ctx(request)
-        rows = AuditLog.objects.filter(event=ctx.event).select_related("actor_staff", "device").order_by("id")
+        rows = (
+            AuditLog.objects.filter(event=ctx.people_event)
+            .select_related("actor_staff", "device")
+            .order_by("id")
+        )
         audit(
-            ctx.event,
+            ctx.people_event,
             "exports.audit",
             table="audit_log",
-            record_id=ctx.event.id,
+            record_id=ctx.people_event.id,
             staff=ctx.staff,
             device=ctx.device,
         )
@@ -360,15 +372,15 @@ class HandoutsCsvView(SystemView):
 
         ctx = self.ctx(request)
         rows = (
-            Handout.objects.filter(event=ctx.event)
+            Handout.objects.filter(event=ctx.people_event)
             .select_related("household", "device", "staff")
             .order_by("handed_at_device")
         )
         audit(
-            ctx.event,
+            ctx.people_event,
             "exports.handouts",
             table="handout",
-            record_id=ctx.event.id,
+            record_id=ctx.people_event.id,
             staff=ctx.staff,
             device=ctx.device,
         )
@@ -431,12 +443,12 @@ def backup(event) -> dict[str, Any]:
 class BackupView(SystemView):
     def get(self, request: Request) -> Response:
         ctx = self.ctx(request)
-        data = backup(ctx.event)
+        data = backup(ctx.people_event)
         audit(
-            ctx.event,
+            ctx.people_event,
             "exports.backup",
             table="event",
-            record_id=ctx.event.id,
+            record_id=ctx.people_event.id,
             staff=ctx.staff,
             device=ctx.device,
         )

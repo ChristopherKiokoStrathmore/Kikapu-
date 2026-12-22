@@ -11,7 +11,7 @@ import { afterWrongPin, checkPin, makeVerifier, MAX_LOCAL_TRIES, type PinVerifie
 import { uuid7 } from '../lib/uuid7'
 import { api, setAuth } from './api'
 import { clearSnapshot, db, deleteMeta, getMeta, setMeta } from './db'
-import { holdBackOtherEvent, relayPending, setOptimisticContext } from './outbox'
+import { holdBackOtherEvent, holdBackOutside, relayPending, setOptimisticContext } from './outbox'
 import { signInResponse } from './schemas'
 import { createStore } from './store'
 import type { Device, EventInfo, Staff } from './types'
@@ -120,7 +120,12 @@ export async function signIn(staffCode: string, pin: string, deviceLabel: string
     previous.staff.is_named_deacon !== data.staff.is_named_deacon ||
     previousEvent !== data.event.id
   ) {
-    if (previousEvent && previousEvent !== data.event.id) await holdBackOtherEvent(copy.errors.otherEvent)
+    if (previousEvent && previousEvent !== data.event.id) {
+      // The real event and its practice twin are one family: their waiting actions are still sent (D66).
+      const family = [data.event.id, data.event.home_event_id ?? data.event.id]
+      if (family.includes(previousEvent)) await holdBackOutside(family, copy.errors.otherEvent)
+      else await holdBackOtherEvent(copy.errors.otherEvent)
+    }
     await clearSnapshot()
     await relayPending()
   }

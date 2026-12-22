@@ -23,7 +23,9 @@ class EventQuerySet(models.QuerySet):
     def current(self) -> "Event | None":
         """The live event, else the newest one being set up, else the newest closed one."""
         for status in (Event.Status.LIVE, Event.Status.SETUP, Event.Status.CLOSED):
-            event = self.filter(status=status).order_by("-date", "-created_at").first()
+            event = (
+                self.filter(status=status, practice_of__isnull=True).order_by("-date", "-created_at").first()
+            )
             if event:
                 return event
         return None
@@ -57,6 +59,12 @@ class Event(TimeStamped):
     serving_up_to = models.PositiveIntegerField(null=True, blank=True)
     settings = models.JSONField(default=dict, blank=True, encoder=DjangoJSONEncoder)
     hash_secret = models.CharField(max_length=64, default=new_hash_secret, editable=False)
+    # Practice mode (docs/decisions.md D66): practice data lives in a twin event, so it can never mix with real
+    # data. practice_on is set on the real event; practice_of links a twin to its real event.
+    practice_on = models.BooleanField(default=False)
+    practice_of = models.ForeignKey(
+        "self", null=True, blank=True, on_delete=models.PROTECT, related_name="practice_twins"
+    )
 
     objects = EventQuerySet.as_manager()
 

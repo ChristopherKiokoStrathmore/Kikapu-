@@ -1,5 +1,6 @@
 """Role checks. Every rule is checked in the permission class AND again in the service layer."""
 
+from contextlib import contextmanager
 from contextvars import ContextVar
 
 from rest_framework.permissions import SAFE_METHODS, BasePermission
@@ -12,6 +13,19 @@ ALL = (DESK, LORRY, GATE, ADMIN, DEVELOPER)
 
 # True while the current request only reads (GET, HEAD, OPTIONS). Set by HasRole for each request.
 _reading: ContextVar[bool] = ContextVar("kikapu_reading", default=False)
+# True only inside trusted server code that acts for an allowed person (practice mode's "Load practice families").
+_trusted: ContextVar[bool] = ContextVar("kikapu_trusted", default=False)
+
+
+@contextmanager
+def trusted_internal():
+    """Let server code create records for someone whose role could not, e.g. practice families for a developer.
+    Never wrap anything a phone sends."""
+    token = _trusted.set(True)
+    try:
+        yield
+    finally:
+        _trusted.reset(token)
 
 
 def edit_unlocked(staff) -> bool:
@@ -83,7 +97,7 @@ class HasRole(BasePermission):
 
 
 def require_role(staff, *roles: str) -> None:
-    if staff.role in roles:
+    if staff.role in roles or _trusted.get():
         return
     # A developer may do what the administrator may, but only reading, unless editing is unlocked.
     if staff.role == DEVELOPER and ADMIN in roles and (_reading.get() or edit_unlocked(staff)):

@@ -215,3 +215,14 @@ for the church. Brief section numbers refer to the build brief.
 - O9. The SMS code check at the gate. Off, not built (`sms_code_check: false`).
 - O10. Web address: a church subdomain or the default addresses.
 - O11. The second signer for the delivery count, and the second operator.
+
+## D66. Practice mode is a twin event, not an is_practice flag
+
+The spec allowed either. Everything in Kikapu is already scoped to an event, so a twin event linked by
+`Event.practice_of` keeps practice households, hand-overs and stock out of real totals, reports, exports and the
+real duplicate check by construction, with no filter to forget. `Event.practice_on` on the real event sends every
+phone's reads and new actions to the twin. Staff and phone labels stay on the real event. Each outbox action
+carries the event it was made in (`X-Event-Id`), so an action saved before a switch still lands where it was made.
+Practice can't start once real hand-overs exist. The audit log is append only, so wiping deletes the twin's data,
+closes the twin and starts a fresh one if practice is still on; the wipe is logged on the real event. Phones see a
+new event id in the sync reply, clear their copy and pull again.

@@ -40,6 +40,8 @@ def event_payload(event: Event, *, admin: bool = False) -> dict[str, Any]:
         "gate_closed_at": iso(event.gate_closed_at),
         "serving_up_to": event.serving_up_to,
         "settings": settings if admin else {k: settings[k] for k in PUBLIC_SETTINGS},
+        "practice": event.practice_of_id is not None,
+        "home_event_id": str(event.practice_of_id or event.id),
     }
 
 

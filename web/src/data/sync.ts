@@ -6,7 +6,7 @@
 import { backoffDelay } from '../lib/backoff'
 import { BATCH_SIZE, PAGE_SIZE, POLL_MS } from '../lib/config'
 import { api, ApiFailure, hasAuth } from './api'
-import { db, getMeta, setMeta } from './db'
+import { clearSnapshot, db, getMeta, setMeta } from './db'
 import {
   applyServerDelete,
   applyServerRow,
@@ -196,7 +196,13 @@ export class SyncEngine {
       await markSending(batch)
       let raw: unknown
       try {
-        raw = await api('/actions', { method: 'POST', body: { actions: batch.map(wire) }, timeoutMs: 20_000 })
+        const eventId = batch[0]?.event_id
+        raw = await api('/actions', {
+          method: 'POST',
+          body: { actions: batch.map(wire) },
+          timeoutMs: 20_000,
+          ...(eventId ? { headers: { 'X-Event-Id': eventId } } : {}),
+        })
       } catch (error) {
         await backToPending(batch)
         throw error
@@ -231,6 +237,18 @@ export class SyncEngine {
         timeoutMs: 30_000,
       })
       const data = syncPage.parse(raw)
+      const knownEvent = await getMeta<string>('eventId')
+      if (data.event_id && knownEvent && data.event_id !== knownEvent) {
+        // Practice mode was switched on or off (D66): drop this copy and start again from the new event.
+        // Waiting actions keep their own event and are still sent there.
+        await clearSnapshot()
+        await setMeta('eventId', data.event_id)
+        await relayPending()
+        this.lastReference = 0
+        await this.reference(true)
+        cursor = 0
+        continue
+      }
       if (data.reset) {
         // The server's feed is behind this phone (a restored database): start again from a full snapshot.
         // relayPending reads the outbox, so the outbox must be in this transaction too.

@@ -19,7 +19,13 @@ export const signInResponse = z.looseObject({
     own_household_id: z.nullable(z.string()),
   }),
   device: z.looseObject({ id: z.string(), label: z.string(), short_code: z.string() }),
-  event: z.looseObject({ id: z.string(), name: z.string(), status: z.string(), settings: z.looseObject({}) }),
+  event: z.looseObject({
+    id: z.string(),
+    name: z.string(),
+    status: z.string(),
+    settings: z.looseObject({}),
+    home_event_id: z.optional(z.string()),
+  }),
   church_id_next: z.number(),
   key_secret: z.optional(z.nullable(z.string())),
 })
@@ -39,6 +45,7 @@ export const syncPage = z.looseObject({
   ),
   board: z.optional(z.looseObject({})),
   min_app_version: z.optional(z.string()),
+  event_id: z.optional(z.string()),
 })
 
 export const actionResults = z.looseObject({
