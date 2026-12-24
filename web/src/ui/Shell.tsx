@@ -304,6 +304,21 @@ function AccountSheet({ event, onClose }: { event: EventInfo | null; onClose: ()
   )
 }
 
+/** On the sign-in screen too: a phone on an old version must be able to update before anyone signs in. */
+export function UpdateOffer() {
+  const update = useStore(updateStore)
+  const waiting = useWaitingCount()
+  if (!update.waiting) return null
+  if (waiting > 0)
+    return <Banner message={{ kind: 'neutral', title: copy.sync.updateAfterOutbox(waiting) }} />
+  return (
+    <button type="button" className="btn primary block" onClick={() => update.apply?.()}>
+      <Icon name="sync" />
+      {copy.sync.updateReady}
+    </button>
+  )
+}
+
 /** Waiting actions, the age of the last sync once it is over 30 seconds, and refusals (brief 9). */
 export function SyncBar() {
   const sync = useStore(syncStore)

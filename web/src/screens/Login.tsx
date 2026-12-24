@@ -12,6 +12,7 @@ import { BasketMark, Icon, Weave } from '../ui/Icon'
 import { initialsOf } from '../ui/Layout'
 import { NumberPad, PinDots } from '../ui/NumberPad'
 import { Banner, type BannerMessage } from '../ui/Status'
+import { UpdateOffer } from '../ui/Shell'
 
 export function Hero() {
   return (
@@ -87,6 +88,7 @@ export function Login() {
       <div className="auth-main">
         <form className="auth-card stack loose" onSubmit={submit}>
           <h2>{copy.login.title}</h2>
+          <UpdateOffer />
           <Banner message={message} />
           {editLabel ? (
             <TextField
